@@ -1,6 +1,11 @@
 import Foundation
 enum Language55 {
     static let english:[String:String]=[
+        "搜尋遊戲庫或 App ID":"Search library or App ID",
+        "搜尋結果":"Search results",
+        "清除搜尋":"Clear search",
+        "遊戲庫中找不到符合的遊戲":"No matching games in your library",
+        "前往 Steam 商店搜尋":"Search the Steam Store",
         "標記目前白畫面":"Mark white screen now",
         "白畫面回報時的日誌摘要":"Log summary at white screen report",
         "本機備份":"Local backup",

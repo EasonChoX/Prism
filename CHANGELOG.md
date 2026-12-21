@@ -1,3 +1,7 @@
+# 2.4 · Build 63
+
+Library search shows matches in the main pane, including Steam IDs and local filenames. Clear to return or choose a result without launching. Store search requires an explicit click.
+
 # 2.3.1 · Build 62
 
 One Prism.app using the original private identity, runtime, settings and Steam-140 library. Old Community data is left untouched.

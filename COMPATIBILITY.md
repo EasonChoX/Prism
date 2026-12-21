@@ -1,6 +1,6 @@
-# 2.3.1 · Game compatibility
+# 2.4 · Game compatibility
 
-Use matrix62.csv and record the edition. Prior results are historical. All Build 59 rows start untested. Run three cold launches and 15 minutes of gameplay. Check video, input, sound, saving, relaunch and exit.
+Use matrix63.csv and record the edition. Prior results are historical. All Build 63 rows start untested. Run three cold launches and 15 minutes of gameplay. Check video, input, sound, saving, relaunch and exit.
 
 | Game | Prior report | Check |
 |---|---|---|

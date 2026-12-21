@@ -253,6 +253,27 @@ enum SteamReport {
     }
 }
 let prismTitle = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "Prism"
+enum LibrarySearch {
+    static func key(_ value:String)->String {
+        value.folding(options:[.caseInsensitive,.diacriticInsensitive,.widthInsensitive],locale:Locale(identifier:"en_US_POSIX"))
+            .split(whereSeparator:{$0.isWhitespace}).joined(separator:" ")
+    }
+    static func results(_ games:[Game],_ query:String)->[Game] {
+        let q=key(query)
+        guard !q.isEmpty else{return games}
+        let words=q.split(separator:" ").map(String.init)
+        return games.filter { game in
+            let extra=game.path.map{URL(fileURLWithPath:$0).lastPathComponent} ?? game.steamID ?? "1943950"
+            let text=key(game.name+" "+extra)
+            return words.allSatisfy{text.contains($0)}
+        }
+    }
+    static func store(_ query:String)->URL? {
+        var url=URLComponents(string:"https://store.steampowered.com/search/")
+        url?.queryItems=[URLQueryItem(name:"term",value:query.trimmingCharacters(in:.whitespacesAndNewlines))]
+        return url?.url
+    }
+}
 @main struct Prism: App {
     var body: some Scene {
         Window(prismTitle,id:"main") { Library().frame(minWidth:780,minHeight:510) }
@@ -489,7 +510,7 @@ struct Library: View {
         let traceArgs:[String]=unityLog.map{["-logFile","Z:"+$0.path.replacingOccurrences(of:"/",with:"\\")]} ?? []
         do {
             let handle=try FileHandle(forWritingTo:launchLog);defer{try? handle.close()}
-            let header=["PRISM-231-62","AppID "+id,choice.rawValue,info.arch,Date().description].joined(separator:" · ")+"\n"
+            let header=["PRISM-24-63","AppID "+id,choice.rawValue,info.arch,Date().description].joined(separator:" · ")+"\n"
             try handle.write(contentsOf:Data(header.utf8))
         } catch {self.error="無法寫入獨立診斷紀錄";return}
         pending=true;status="正在準備 · "+choice.title
@@ -640,7 +661,7 @@ struct Library: View {
             report += "\n實際後端須以載入訊號確認；Steam 重新啟動子程序時可能不沿用直接啟動設定。獨立原始日誌只保存在本機，不包含在這份摘要。"
             let history=GameMonitor.history(id);if !history.isEmpty {report += "\n最近相容性紀錄\n"+history}
         }
-        report=CompatibilityLab.redact("Prism 2.3.1 (62) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
+        report=CompatibilityLab.redact("Prism 2.4 (63) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
         showReport=true
     }
     @State var settings = false
@@ -1081,7 +1102,7 @@ struct Library: View {
         importGame(url)
     }
     func importGame(_ url:URL){
-        if let existing=games.first(where:{$0.path==url.path}){selection=existing.id;return}
+        if let existing=games.first(where:{$0.path==url.path}){query="";selection=existing.id;return}
         let game = Game(name:url.deletingPathExtension().lastPathComponent,path:url.path)
         games.append(game); save(); query = ""; selection = game.id
     }
@@ -1131,7 +1152,7 @@ struct Library: View {
                 CompatibilityLab.configure(&env,wine:engine,id:compatID,mode:compatMode)
             }
             if let compatID {
-                let marker="PRISM-231-62 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
+                let marker="PRISM-24-63 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
                 try handle.write(contentsOf:Data(marker.utf8))
             }
             if client {
@@ -1143,7 +1164,7 @@ struct Library: View {
             if isGame {BackroomsRuntime.configure(&env,voice:voiceLaunch,appID:gravitas ? "1067310":"1943950")}
             if collectSpectator {
                 env["WINEDEBUG"]=BackroomsSpectatorDiagnostics.channels
-                let header="PRISM-231-62 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":SteamIsolation.mode61)+"\n"
+                let header="PRISM-24-63 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":SteamIsolation.mode61)+"\n"
                 try handle.write(contentsOf:Data(header.utf8))
             }
             env["WINEPREFIX"] = (folder ?? game.prefix).path
@@ -1464,13 +1485,48 @@ struct Library: View {
     private func removeFromList59(_ game:Game) {
         if let id=game.steamID {hiddenIDs+=","+id}
         games.removeAll{$0.id==game.id}
-        selection=games.first?.id
+        if selection==game.id {selection=games.first?.id}
         save()
     }
+    private var searching:Bool {!LibrarySearch.key(query).isEmpty}
+    private func chooseResult(_ game:Game) {
+        selection=game.id
+        query=""
+    }
+    private var searchPane:some View {
+        let hits=LibrarySearch.results(games,query)
+        return VStack(alignment:.leading,spacing:16) {
+            HStack {
+                Text(ui("搜尋結果")+" (\(hits.count))").font(.title2.bold())
+                Spacer()
+                Button(ui("清除搜尋")){query=""}
+            }
+            if hits.isEmpty {
+                Spacer()
+                Label(ui("遊戲庫中找不到符合的遊戲"),systemImage:"magnifyingglass")
+                    .frame(maxWidth:.infinity).foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                List(hits){ game in
+                    Button {chooseResult(game)} label:{
+                        HStack {
+                            Label(game.name,systemImage:"gamecontroller")
+                            Spacer()
+                            Text(game.path.map{URL(fileURLWithPath:$0).lastPathComponent} ?? "Steam · "+(game.steamID ?? "1943950")).foregroundStyle(.secondary)
+                            Image(systemName:"chevron.right")
+                        }.padding(.vertical,6).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            if let url=LibrarySearch.store(query) {Link(ui("前往 Steam 商店搜尋"),destination:url)}
+        }.padding(24)
+    }
     private var sidebar59:some View {
-            List(selection:$selection){
+            List(selection:Binding<UUID?>(get:{searching ? nil : selection},set:{id in
+                if let id,let game=games.first(where:{$0.id==id}) {chooseResult(game)}
+            })){
                 Section(ui("遊戲庫")){
-                    ForEach(games.filter{query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)}) { g in
+                    ForEach(LibrarySearch.results(games,query)) { g in
                         HStack {
                             Label(g.name,systemImage:"gamecontroller")
                             Spacer()
@@ -1487,7 +1543,7 @@ struct Library: View {
                             }
                     }
                 }
-            }.searchable(text:$query,prompt:ui("搜尋遊戲")).navigationSplitViewColumnWidth(min:185,ideal:225)
+            }.navigationSplitViewColumnWidth(min:185,ideal:225)
             .safeAreaInset(edge:.bottom){Button{entry="";adding=true}label:{Label(ui("加入遊戲"),systemImage:"plus.circle")}.buttonStyle(.plain).padding()}
     }
     var body: some View {
@@ -1495,7 +1551,7 @@ struct Library: View {
             sidebar59
         } detail: {
             Group {
-                if let game = games.first(where:{$0.id == selection}) {
+                if searching {searchPane} else if let game = games.first(where:{$0.id == selection}) {
                     if let host=hostGame {detail(game,host)}
                 } else {Text(ui("請在側邊欄選擇遊戲"))}
             }.navigationTitle(prismTitle)
@@ -1515,10 +1571,14 @@ struct Library: View {
                 Button{diagnose()}label:{Label(ui("Steam 診斷"),systemImage:"stethoscope")}.keyboardShortcut("d",modifiers:[.command,.shift]).help(ui("Steam 診斷"))
                 Button{if let host=hostGame{scan(host)}}label:{Image(systemName:"arrow.clockwise")}.help(ui("掃描已安裝的 Steam 遊戲"))
                 Button{entry="";adding=true}label:{Image(systemName:"plus")}.keyboardShortcut("o").help(ui("加入遊戲"))
-                if games.contains(where:{$0.id == selection && $0.path == nil}) {
+                if !searching && games.contains(where:{$0.id == selection && $0.path == nil}) {
                     Button{settings=true}label:{Image(systemName:"gearshape")}.keyboardShortcut(",").help(ui("遊戲設定"))
                 }
             }
+        }.searchable(text:$query,placement:.toolbar,prompt:ui("搜尋遊戲庫或 App ID"))
+        .onSubmit(of:.search){
+            let hits=LibrarySearch.results(games,query)
+            if searching,hits.count==1,let game=hits.first {chooseResult(game)}
         }.dropDestination(for:URL.self){ urls,_ in
             let files=urls.filter{$0.isFileURL && $0.pathExtension.lowercased()=="exe"}
             for url in files {importGame(url)}

@@ -1,4 +1,4 @@
-# Prism 2.3.1 · Build 62
+# Prism 2.4 · Build 63
 
 [首次開啟與安全性 / First launch](First-Launch.txt)
 
