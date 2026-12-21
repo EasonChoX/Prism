@@ -52,11 +52,27 @@ export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 swift -module-cache-path "$PWD/../icon-cache" Icon63.swift
 bash package.sh
 python3 - <<'PYSCAN'
-import os,zipfile
+import os, zipfile, re
+
+home = os.fsencode(os.path.expanduser("~"))
+failed = False
+
 with zipfile.ZipFile("Prism-2.4-Finder.zip") as archive:
     for name in archive.namelist():
-        if os.fsencode(os.path.expanduser("~")) in archive.read(name):
-            raise SystemExit("Local home path found in "+name)
+        data = archive.read(name)
+        if home not in data:
+            continue
+        failed = True
+        print("Local home path found in " + name)
+        print("Occurrences:", data.count(home))
+        for match in re.finditer(rb'[ -~]{4,}', data):
+            value = match.group()
+            if home in value:
+                value = value.replace(home, b"<BUILD_HOME>")
+                print("Embedded string:", value[:500].decode("ascii", errors="replace"))
+
+if failed:
+    raise SystemExit("Privacy verification failed")
 PYSCAN
 shasum -a256 Prism-2.4-Finder.zip > Prism-2.4-Finder.sha256
 mkdir -p "$root/dist"
