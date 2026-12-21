@@ -431,6 +431,10 @@ if ProcessInfo.processInfo.environment["PRISM_LOCAL_AUDIT"]=="1" {
     }
 }
 if ProcessInfo.processInfo.environment["PRISM_CLEAN_TEST"]=="1" {precondition(!Profile.legacy);print("PASS · legacy preference excluded")}
+precondition(Bootstrap.patchHashes["x86_64-windows/dxgi.dll"]=="173f5c34af45d72f464388614402884533febdd0c94096864b88687d17d0db23")
+precondition(Bootstrap.directory=="Prism" && Bootstrap.stamp=="Prism-140-cross-process-v1")
+precondition(SteamIsolation.report("PRISM-140 Steam patched").hasPrefix("跨程序修正"))
+print("PASS · Build 62 single runtime")
 let labSummary=ArchitectureProbe.summarize("=== gl i686 ===\nD3D11CreateDevice HRESULT=0x80004005 feature=0x0 device=0 context=0\nexit=1\nprivate@example.com\n=== gl x86_64 ===\nD3D11CreateDevice HRESULT=0x00000000 feature=0xb000 device=1 context=1\nexit=0")
 precondition(labSummary.contains("32 位元") && labSummary.contains("64 位元") && labSummary.contains("0x80004005") && !labSummary.contains("private@example.com"))
 print("PASS")
@@ -438,6 +442,6 @@ SWIFT
 swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-macosx14.0 -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" "$tmp/test.swift" -o "$tmp/test"
 "$tmp/test" "$tmp"
 if sed -n '/^[ ]*\.onAppear{/,/}.alert/p' Prism.swift | grep -Eq 'start\(|sendSteam\(|run\(|metal\('; then exit 1; fi
-if grep -q -- "-cef-disable-gpu" Prism.swift Profiles.swift; then exit 1; fi
+if grep -Eq -- '"-cef-disable-gpu"' Prism.swift Profiles.swift; then exit 1; fi
 swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-macosx14.0 -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" Setup56.swift Bootstrap.swift Profiles.swift SetupTests56.swift -o "$tmp/setup-test"
 "$tmp/setup-test"

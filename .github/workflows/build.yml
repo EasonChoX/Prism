@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -18,12 +18,3 @@ jobs:
       - run: python3 verify56.py
       - run: bash check-source.sh
       - run: PRISM_CLEAN_TEST=1 bash test.sh
-      - run: bash build-community.sh
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: Prism-Community-arm64
-          if-no-files-found: error
-          retention-days: 14
-          path: |
-            Prism-2.1-Community.zip
-            Prism-2.1-Community.sha256

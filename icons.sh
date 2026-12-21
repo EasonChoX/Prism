@@ -5,8 +5,8 @@ trap 'rm -rf "$tmp"' EXIT
 dir="$tmp/Prism.iconset"
 mkdir "$dir"
 for n in 16 32 128 256 512; do
- sips -z "$n" "$n" Prism.png --out "$dir/icon_${n}x${n}.png" >/dev/null
- sips -z "$((2*n))" "$((2*n))" Prism.png --out "$dir/icon_${n}x${n}@2x.png" >/dev/null
+ sips -z "$n" "$n" "${2:-Prism.png}" --out "$dir/icon_${n}x${n}.png" >/dev/null
+ sips -z "$((2*n))" "$((2*n))" "${2:-Prism.png}" --out "$dir/icon_${n}x${n}@2x.png" >/dev/null
 done
 python3 - "$dir" "$1" <<'PY'
 import sys,struct,pathlib

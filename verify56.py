@@ -3,7 +3,7 @@ from pathlib import Path
 import os, subprocess as sp, tempfile, hashlib, plistlib, re
 os.chdir(Path(__file__).resolve().parent)
 info=plistlib.loads(Path('Info.plist').read_bytes())
-assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('2.1','59')
+assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('2.3.1','62')
 for path in Path('.').rglob('*.sh'):
     sp.run(['bash','-n',str(path)],check=True)
 if Path('RuntimePatch/x86_64-windows/d3d11.dll').exists():
@@ -48,3 +48,8 @@ case "$2" in 9|11) echo "stage=present$2 HRESULT=0x00000000"; exit "$RC";; esac
     assert Path('Prism.swift').read_text().count('ArchitectureProbe.run(')==1
     assert 'ArchitectureProbe.run(' not in Path('Prism.swift').read_text().split('func runArchitectureProbe')[0]
     print('PASS single prefix per mode, CPU failure isolation and manual-only probe')
+
+assert info['CFBundleIdentifier']=='space.thecgilab.Prism12'
+for path in [*Path('.').glob('*.swift'),*Path('.').glob('*.sh'),Path('.github/workflows/build.yml')]:
+    assert not any(token in path.read_text() for token in ['#if COMMUNITY','-D COMMUNITY','PrismCommunity','SteamIsolation.community']),path
+print('PASS single app identity and build checks')

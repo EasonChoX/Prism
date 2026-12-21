@@ -9,20 +9,17 @@ enum Profile {
         enabled && attempt==0 && code != 0 && seconds < 45 && ![130,137,143].contains(code)
     }
     static let legacyRoot:URL? = {
-        #if COMMUNITY
-        return nil
-        #else
         guard ProcessInfo.processInfo.environment["PRISM_CLEAN_TEST"] != "1",
               let path=UserDefaults.standard.persistentDomain(forName:"space.thecgilab.Prism11")?["engineLocation"] as? String,
               path.hasPrefix("/") else {return nil}
         return URL(fileURLWithPath:path)
-        #endif
     }()
     static let legacy:Bool = legacyRoot != nil && !UserDefaults.standard.bool(forKey:"preferPrism140")
     static func runtime()->URL { legacy ? (legacyRoot ?? Bootstrap.runtime) : Bootstrap.runtime }
 }
 
 enum SteamIsolation {
+    static var mode61:String {Profile.legacy ? "sake" : "patched"}
     static func apply(_ env:inout [String:String],root:URL) {
         env.removeValue(forKey:"CX_APPLEGPTK_LIBD3DSHARED_PATH")
         env.removeValue(forKey:"WINEPATH")
@@ -34,7 +31,7 @@ enum SteamIsolation {
     static func report(_ text:String)->String {
         guard let marker=text.range(of:"PRISM-140 Steam ",options:.backwards) else{return "未記錄本版啟動"}
         let part=text[marker.upperBound...]
-        let mode=part.hasPrefix("patched") ? "跨程序修正" : part.hasPrefix("sake") ? "Sake" : part.hasPrefix("plain") ? "分離":"預設"
+        let mode=part.hasPrefix("community-ui") ? "Community · CEF software compositing requested" : part.hasPrefix("patched") ? "跨程序修正" : part.hasPrefix("sake") ? "Sake" : part.hasPrefix("plain") ? "分離":"預設"
         return mode+(part.contains("cross-process swapchain not supported") ? " · 交換鏈錯誤" : part.contains("wineserver crashed") ? " · Wine 服務崩潰" : " · 未見交換鏈錯誤")
     }
 }

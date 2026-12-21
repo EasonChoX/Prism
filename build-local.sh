@@ -2,11 +2,11 @@
 # Build using only manifest-checked resources from an existing private kit.
 set -eu
 root=$(cd "$(dirname "$0")" && pwd)
-resources=$(cd "${1:?Pass the path to an existing Prism 1.6.1, 2.0 or 2.1 app}/Contents/Resources" && pwd)
+resources=$(cd "${1:?Pass the path to an existing Prism 1.6.1, 2.0 or 2.3 app}/Contents/Resources" && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cd "$root"
-test ! -e "Prism 2.1.app" || { echo 'Move the existing output app first'; exit 1; }
+test ! -e "Prism.app" || { echo 'Move the existing output app first'; exit 1; }
 cp *.swift *.sh *.py *.c Info.plist COMPONENTS.sha256 "$stage"
 mkdir -p "$stage/RuntimePatch" "$stage/DiagnosticsLab"
 cp -R RuntimePatch/source "$stage/RuntimePatch/"
@@ -28,4 +28,4 @@ PY
 shasum -a 256 -c COMPONENTS.sha256
 printf '%s\n' 'cp Prism.icns "$1"' > icons.sh
 bash build.sh
-ditto --norsrc --noextattr "Prism 2.1.app" "$root/Prism 2.1.app"
+ditto --norsrc --noextattr "Prism.app" "$root/Prism.app"

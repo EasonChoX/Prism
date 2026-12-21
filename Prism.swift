@@ -277,7 +277,8 @@ struct Library: View {
     @AppStorage("backroomsMicrophone") var microphone = true
     @AppStorage("backroomsCaptureFix") var captureFix = true
     @AppStorage("backroomsSpectatorDiagnostics") var spectatorDiagnostics = false
-    @State var columns:NavigationSplitViewVisibility = .detailOnly
+    @State private var showFeedback60=false
+    @State var columns:NavigationSplitViewVisibility = .all
     @State var advanced = false
     @State var silent = false
     @AppStorage("confinePointer") var confinePointer=true
@@ -488,7 +489,7 @@ struct Library: View {
         let traceArgs:[String]=unityLog.map{["-logFile","Z:"+$0.path.replacingOccurrences(of:"/",with:"\\")]} ?? []
         do {
             let handle=try FileHandle(forWritingTo:launchLog);defer{try? handle.close()}
-            let header=["PRISM-210-59","AppID "+id,choice.rawValue,info.arch,Date().description].joined(separator:" · ")+"\n"
+            let header=["PRISM-231-62","AppID "+id,choice.rawValue,info.arch,Date().description].joined(separator:" · ")+"\n"
             try handle.write(contentsOf:Data(header.utf8))
         } catch {self.error="無法寫入獨立診斷紀錄";return}
         pending=true;status="正在準備 · "+choice.title
@@ -639,7 +640,7 @@ struct Library: View {
             report += "\n實際後端須以載入訊號確認；Steam 重新啟動子程序時可能不沿用直接啟動設定。獨立原始日誌只保存在本機，不包含在這份摘要。"
             let history=GameMonitor.history(id);if !history.isEmpty {report += "\n最近相容性紀錄\n"+history}
         }
-        report=CompatibilityLab.redact("Prism 2.1 (59) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
+        report=CompatibilityLab.redact("Prism 2.3.1 (62) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
         showReport=true
     }
     @State var settings = false
@@ -787,7 +788,7 @@ struct Library: View {
                 }
                 Text(ui(installed ? (id=="1067310" ? (status.isEmpty ? (windowed ? "1280 × 720 視窗模式":"依遊戲設定") : status) : (status.isEmpty ? "已準備好，按開始遊戲即可啟動。" : status)) : install.active ? "依 Steam 最新寫入的資料更新；驗證階段可能沒有百分比。" : "若未出現安裝視窗，請打開 Steam 商店頁面，選擇「開始遊戲」或 Play Game。")).foregroundStyle(.secondary)
             }.padding(22)
-        }.task(id:id){await fetchArt(host,id)}
+        }.task(id:id+String(fetch)){await fetchArt(host,id)}
     }
     func sendSteam(_ host:Game,_ args:[String]){
         if args.starts(with:["-applaunch","1067310"]) {start(host,gravitas:true);return}
@@ -801,7 +802,11 @@ struct Library: View {
         let running=(playing && activeID=="1943950") || externalRunning.contains("1943950")
         return VStack(spacing:18) {
             ZStack(alignment:.bottomLeading){
-                LinearGradient(colors:[.indigo,.blue,.cyan],startPoint:.topLeading,endPoint:.bottomTrailing)
+                LinearGradient(colors:[.indigo,.black],startPoint:.topLeading,endPoint:.bottomTrailing)
+                if cover == nil {
+                    Image(systemName:"gamecontroller.fill").font(.system(size:120)).foregroundStyle(.white.opacity(0.14))
+                        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing).padding(32)
+                }
                 if let art=cover {
                     GeometryReader { geo in
                         Image(nsImage:art).resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height).clipped()
@@ -831,7 +836,7 @@ struct Library: View {
                 if pending { Button(ui("取消")){launchTask?.cancel()} }
                 else { Button(ui("開啟 Steam")){metal(g)}.disabled(!MetalRuntime.ready || playing) }
             }.padding(.horizontal,6)
-        }.padding(22).onAppear {cover=hero(g)}.task{await fetchArt(g,"1943950")}
+        }.padding(22).onAppear {cover=hero(g)}.task(id:fetch){await fetchArt(g,"1943950")}
     }
     @State var exporting56=false
     @State var exportMessage56=""
@@ -930,6 +935,11 @@ struct Library: View {
                 HStack {Text(ui("遊戲設定")).font(.title2.bold());Spacer();Button(ui("完成")){settings=false}.keyboardShortcut(.defaultAction)}
                 Form {
                     languagePicker
+                    Section("Prism") {
+                        LabeledContent(language=="en" ? "Version":"版本",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—")
+                        Button(language=="en" ? "First launch & security…" : "首次開啟與安全性說明…"){_ = setupGuide62(start:false)}
+                        Button {showFeedback60=true} label:{Label(language=="en" ? "Write feedback…":"撰寫回饋…",systemImage:"bubble.left")}
+                    }
                     recovery56(g)
                     Section(ui("遊戲")){
                         Toggle(ui("視窗模式"),isOn:id=="1943950" ? $backroomsWindow : $windowed)
@@ -1038,6 +1048,7 @@ struct Library: View {
                     }
                 }.formStyle(.grouped)
             }.padding(20).frame(width:510,height:580)
+            .sheet(isPresented:$showFeedback60){Feedback60(english:language=="en")}
         }
     }
     func hero(_ g:Game,_ id:String="1943950") -> NSImage? {
@@ -1120,11 +1131,11 @@ struct Library: View {
                 CompatibilityLab.configure(&env,wine:engine,id:compatID,mode:compatMode)
             }
             if let compatID {
-                let marker="PRISM-210-59 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
+                let marker="PRISM-231-62 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
                 try handle.write(contentsOf:Data(marker.utf8))
             }
             if client {
-                let marker="\nPRISM-140 Steam patched "+Date().description+"\n"
+                let marker="\nPRISM-140 Steam "+SteamIsolation.mode61+" "+Date().description+"\n"
                 try handle.write(contentsOf:Data(marker.utf8))
             }
             let isGame = gravitas || (alternate != nil && args[0].hasSuffix("/Backrooms.exe"))
@@ -1132,7 +1143,7 @@ struct Library: View {
             if isGame {BackroomsRuntime.configure(&env,voice:voiceLaunch,appID:gravitas ? "1067310":"1943950")}
             if collectSpectator {
                 env["WINEDEBUG"]=BackroomsSpectatorDiagnostics.channels
-                let header="PRISM-210-59 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":"patched runtime")+"\n"
+                let header="PRISM-231-62 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":SteamIsolation.mode61)+"\n"
                 try handle.write(contentsOf:Data(header.utf8))
             }
             env["WINEPREFIX"] = (folder ?? game.prefix).path
@@ -1313,8 +1324,24 @@ struct Library: View {
     }
     @State var installingSteam=false
     @State var fallback=false
+    @AppStorage("prismOpenedSetupGuide62") private var sawGuide62=false
+    private func setupGuide62(start:Bool)->Bool {
+        let en=language=="en"
+        let alert=NSAlert()
+        alert.messageText=en ? "Opening Prism and Wine for the first time" : "首次開啟 Prism 和 Wine"
+        alert.informativeText=en ?
+        "Setup downloads Wine, DXMT and Steam. macOS may check Wine separately.\n\nIf macOS cannot verify the developer or check for malware that may harm your Mac, first confirm the source and integrity of the file. Only then go to System Settings → Privacy & Security, scroll to Security and choose Open Anyway for that file. Return to Prism and retry setup if needed.\n\nIf macOS says the file is damaged, contains malware or will harm your Mac, stop. Do not override that warning." :
+        "設定時會下載 Wine、DXMT 和 Steam。macOS 可能另外檢查 Wine。\n\n如果只顯示「無法驗證開發者」或Apple 無法驗證是否含有可能損害 Mac 的惡意軟體，請先確認檔案來源可信且未遭修改。再到「系統設定」→「隱私權與安全性」，向下捲到「安全性」，核對檔名後按「強制打開」。若設定中斷，請回到 Prism 重試。\n\n若顯示「會損害你的電腦」、偵測到惡意軟體或檔案已損毀，請停止開啟。"
+        alert.addButton(withTitle:start ? (en ? "Continue Setup":"繼續設定") : (en ? "Done":"完成"))
+        if start {alert.addButton(withTitle:en ? "Cancel":"取消").keyEquivalent="\u{1b}"}
+        return alert.runModal() == .alertFirstButtonReturn
+    }
     func prepare(_ host:Game,_ folder:URL?=nil,manual:URL?=nil) {
         guard setupTask==nil,!probeRunning,!exporting56,!playing,!pending,!repairing,!stopping,externalRunning.isEmpty else{return}
+        if !sawGuide62 {
+            guard setupGuide62(start:true) else{return}
+            sawGuide62=true
+        }
         let token=UUID()
         setupID56=token
         error=""
@@ -1379,6 +1406,7 @@ struct Library: View {
                 if !installingSteam {Button(ui("取消")){setupTask?.cancel()}}
             } else {
                 Button(ui("設定並開啟 Steam")){prepare(host)}.controlSize(.large).buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                Button(language=="en" ? "Help opening Prism or Wine" : "Prism 或 Wine 無法開啟？"){_ = setupGuide62(start:false)}.buttonStyle(.link)
                 DisclosureGroup(ui("其他安裝方式"),isExpanded:$fallback){
                     HStack {
                         if !Profile.legacy && !Bootstrap.valid(Bootstrap.runtime) {
@@ -1591,5 +1619,51 @@ struct Library: View {
                 }
             }
         }.environment(\.locale,Locale(identifier:language)).alert(prismTitle,isPresented:Binding(get:{!error.isEmpty},set:{if !$0 {error = ""}})){Button(ui("好")){error = ""}} message:{Text(ui(error))}
+    }
+}
+
+private struct Feedback60: View {
+    let english:Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var bodyText=""
+    @State private var email=""
+    @State private var note=""
+    private var message:String { bodyText.trimmingCharacters(in:.whitespacesAndNewlines) }
+    var body:some View {
+        VStack(alignment:.leading,spacing:14) {
+            HStack {
+                Text(english ? "Feedback":"意見回饋").font(.title2.bold())
+                Spacer()
+                Button(english ? "Done":"完成"){dismiss()}.keyboardShortcut(.cancelAction)
+            }
+            Text(english ? "What happened? Include the game name and steps. Leave out passwords and account details.":"請描述遊戲名稱、操作步驟和遇到的問題。請勿填入密碼或帳號資料。").foregroundStyle(.secondary)
+            TextEditor(text:$bodyText).font(.body).frame(height:145).accessibilityLabel(english ? "Feedback":"意見回饋")
+            TextField(english ? "Reply email (optional, email drafts only)":"回信信箱（選填，僅加入郵件草稿）",text:$email)
+            Text(english ? "GitHub issues may be public. Only the message is copied. No automatic sending or log attachments.":"GitHub 議題可能公開，只會複製上方內文。Prism 不會自動寄送或附加紀錄。").font(.caption).foregroundStyle(.secondary)
+            Text(note).font(.caption)
+            HStack {
+                Button(english ? "Create email draft":"建立郵件草稿"){
+                    guard let service=NSSharingService(named:.composeEmail) else {
+                        note=english ? "Mail unavailable. Copy the message instead.":"無法開啟郵件，請改用複製內文。";return
+                    }
+                    service.subject="Prism · "+(english ? "Feedback":"意見回饋")
+                    service.perform(withItems:[message+(email.isEmpty ? "":"\n\nEmail: "+email)])
+                    note=english ? "Enter the recipient and review before sending.":"請自行填寫收件人並確認後再寄出。"
+                }
+                Spacer()
+                Button(english ? "Copy":"複製內文"){copyText()}
+                if let repo=Updates56.repo,let url=URL(string:"https://github.com/"+repo+"/issues/new") {
+                    Button(english ? "Copy & open GitHub":"複製並開啟 GitHub"){
+                        copyText()
+                        NSWorkspace.shared.open(url)
+                    }.buttonStyle(.borderedProminent)
+                }
+            }.disabled(message.isEmpty)
+        }.padding(22).frame(width:510)
+    }
+    private func copyText(){
+        NSPasteboard.general.clearContents()
+        let ok=NSPasteboard.general.setString(message,forType:.string)
+        note=ok ? (english ? "Copied. Paste and review before submitting.":"已複製，貼上後請確認再送出。") : (english ? "Copy failed":"複製失敗")
     }
 }

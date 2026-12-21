@@ -4,13 +4,13 @@ cd "$(dirname "$0")"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
-target="Prism $version.app"
+target="Prism.app"
 app="$stage/$target/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 cp Info.plist "$app/"
 bash helper.sh "$app/Helpers"
 ditto --norsrc --noextattr RuntimePatch "$app/Resources/RuntimePatch"
-for key in CFBundleName CFBundleDisplayName; do plutil -replace "$key" -string "Prism $version" "$app/Info.plist"; done
+for key in CFBundleName CFBundleDisplayName; do plutil -replace "$key" -string "Prism" "$app/Info.plist"; done
 mkdir -p "$app/Resources/DiagnosticsLab"
 cp DiagnosticsLab/cpu-i686.exe DiagnosticsLab/cpu-x86_64.exe DiagnosticsLab/run-probes.sh DiagnosticsLab/d3d11-i686.exe DiagnosticsLab/d3d11-x86_64.exe "$app/Resources/DiagnosticsLab/"
 python3 pointer.py "$app/Resources/Pointer.exe"

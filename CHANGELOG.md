@@ -1,3 +1,15 @@
+# 2.3.1 · Build 62
+
+One Prism.app using the original private identity, runtime, settings and Steam-140 library. Old Community data is left untouched.
+
+# 2.3 · Build 61
+
+Community and private builds share the byte-pinned patched Wine/DXMT core, Steam arguments, graphics routing and diagnostics. Upgrade existing Community runtime and prior System32 DLLs with verified hashes and backups. No account or save migration. Live Steam login and game tests pending.
+
+# 2.2 · Build 60
+
+Community now builds as Prism.app with a generated icon and a modern SDK requirement. Settings show version and local feedback drafts. Library starts with sidebar visible. No runtime migration.
+
 # 2.1 · Build 59
 
 - Split Swift game launch and sidebar code. Added stable release notifications with manual checks and deferral.

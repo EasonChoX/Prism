@@ -168,11 +168,7 @@ enum AlternativeRuntime {
         try f.copyItem(at:Bootstrap.runtime.appendingPathComponent("wine"),to:stage.appendingPathComponent("wine"))
         guard let resources=Bundle.main.resourceURL else{throw SetupProblem("找不到圖形元件")}
         for (name,hash) in hashes {
-            #if COMMUNITY
-            let source=Bootstrap.runtime.appendingPathComponent("PlainGraphics/"+name)
-            #else
             let source=resources.appendingPathComponent("RuntimePatch/PlainGraphics/"+name)
-            #endif
             try Bootstrap.verify(source,hash)
             let dest=stage.appendingPathComponent("wine/lib/wine/x86_64-windows/"+name)
             try f.removeItem(at:dest);try f.copyItem(at:source,to:dest);try Bootstrap.verify(dest,hash)

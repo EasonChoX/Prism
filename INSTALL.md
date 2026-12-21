@@ -1,5 +1,8 @@
 # Installation · 安裝說明
 
+[首次開啟與安全性 / First launch](First-Launch.txt)
+
+
 Unzip the verified build and open Prism. Choose Set Up and Open Steam. Allow the system Rosetta prompt if needed. Sign in only within Steam, install a game and launch it. Use only trusted software. Wine does not isolate untrusted programs.
 
 These test apps are ad hoc signed and not notarized. Prism and Wine may be assessed separately. If macOS reports malware or damage, stop and report the exact warning privately. Do not disable system protection. Never send passwords, QR codes, raw logs or save files.
