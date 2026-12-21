@@ -55,24 +55,54 @@ python3 - <<'PYSCAN'
 import os, zipfile, re
 
 home = os.fsencode(os.path.expanduser("~"))
+upstream = b"/Users/runner/work/llvm-mingw/llvm-mingw"
+
+allowed = {
+    upstream,
+    upstream + b"/mingw-w64/mingw-w64-crt/build-i686",
+    upstream + b"/mingw-w64/mingw-w64-crt/build-x86_64",
+}
+
+for filename in (
+    "private_typeinfo.cpp",
+    "cxa_personality.cpp",
+    "fallback_malloc.cpp",
+    "cxa_demangle.cpp",
+    "demangle/ItaniumDemangle.h",
+    "demangle/Utility.h",
+):
+    allowed.add(
+        upstream + b"/llvm-project/libcxxabi/src/"
+        + filename.encode()
+    )
+
 failed = False
+accepted = 0
 
 with zipfile.ZipFile("Prism-2.4-Finder.zip") as archive:
     for name in archive.namelist():
         data = archive.read(name)
-        if home not in data:
-            continue
-        failed = True
-        print("Local home path found in " + name)
-        print("Occurrences:", data.count(home))
-        for match in re.finditer(rb'[ -~]{4,}', data):
-            value = match.group()
-            if home in value:
-                value = value.replace(home, b"<BUILD_HOME>")
-                print("Embedded string:", value[:500].decode("ascii", errors="replace"))
+        is_runtime = name.startswith((
+            "Prism.app/Contents/Resources/RuntimePatch/",
+            "Prism.app/Contents/Resources/DiagnosticsLab/",
+        )) and name.endswith((".dll", ".exe"))
+
+        if is_runtime:
+            for path in sorted(allowed, key=len, reverse=True):
+                pattern = re.escape(path) + rb'(?=[\x00\r\n]|$)'
+                data, count = re.subn(pattern, b"<UPSTREAM>", data)
+                accepted += count
+
+        if home in data or b"/Users/" in data:
+            print("Unexpected home path in:", name)
+            failed = True
+
+print("Recognized upstream paths:", accepted)
 
 if failed:
     raise SystemExit("Privacy verification failed")
+
+print("PASS: privacy verification")
 PYSCAN
 shasum -a256 Prism-2.4-Finder.zip > Prism-2.4-Finder.sha256
 mkdir -p "$root/dist"
