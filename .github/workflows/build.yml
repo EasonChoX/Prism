@@ -36,6 +36,8 @@ jobs:
           bash build-local.sh
           cd dist
           shasum -a 256 -c Prism-2.4-Finder.sha256
+          shasum -a 256 -c Prism-2.4-Inputs.sha256
+          unzip -tq Prism-2.4-Inputs.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Prism-2.4-Build63

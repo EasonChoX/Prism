@@ -7,3 +7,5 @@ The Actions package job runs for private repository main pushes and manual dispa
 The app uses ad hoc signing. No Developer ID signature or Apple notarization. Test cold install, upgrade and rollback with a backup on a separate account. Exit all games and Steam first. Build-specific hashes may trigger runtime repair. Do not alternate builds during testing. Existing saves and Steam paths are unchanged. Compatibility of individual games remains unverified.
 
 The version stays 2.4 (63). Previously downloaded 2.4 clients will not see a higher version. Identify this candidate by its ZIP SHA-256.
+
+Publication gate: keep binary packaging private until the Gcenx fallback DLL corresponding source, DXMT shader and other bundled runtime provenance and applicable redistribution obligations are resolved. Verify both ZIP checksums, included notices, and Git history/privacy before publishing.

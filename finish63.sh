@@ -7,6 +7,13 @@ mkdir -p kit/RuntimePatch/{PlainGraphics,x86_64-unix,x86_64-windows} kit/Diagnos
 cp "$root"/*.{swift,py,sh,c,md,csv} "$root"/{Info.plist,LICENSE,First-Launch.txt,COMPONENTS.sha256,.gitignore} kit/
 cp -R "$root/.github" kit/
 cp -R "$root/RuntimePatch/source" kit/RuntimePatch/
+# Verify checked-in notices against the exact, hash-verified toolchain.
+for arch in i686 x86_64; do
+ for notice in COPYING COPYING.MinGW-w64-runtime.txt COPYING.MinGW-w64.txt COPYING.winpthreads.txt COPYING.winstorecompat.txt; do
+  cmp "kit/RuntimePatch/source/Toolchain-Licenses/$arch-$notice" llvm-mingw-*/"$arch-w64-mingw32/share/mingw32/$notice"
+ done
+done
+cmp kit/RuntimePatch/source/Toolchain-Licenses/LLVM-LICENSE.txt llvm-mingw-*/LICENSE.TXT
 cp llvm-mingw-*/LICENSE.TXT kit/RuntimePatch/source/LLVM-NOTICE.md
 cp wine-11.18/LICENSE kit/RuntimePatch/source/WINE-NOTICE.md
 cp dxmt/include/native/directx/COPYING.MinGW-w64.txt kit/RuntimePatch/source/MINGW-NOTICE.md
@@ -51,6 +58,18 @@ PY
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 swift -module-cache-path "$PWD/../icon-cache" Icon63.swift
 bash package.sh
+python3 - <<'PYNOTICES'
+from pathlib import Path
+from zipfile import ZipFile
+base = Path('RuntimePatch/source/Toolchain-Licenses')
+files = sorted(base.iterdir())
+assert len(files) == 11 and all(p.is_file() and p.stat().st_size for p in files)
+for archive, prefix in [('Prism-2.4-Finder.zip', 'Prism.app/Contents/Resources/'), ('Prism-2.4-GitHub.zip', '')]:
+    with ZipFile(archive) as z:
+        for p in files:
+            assert z.read(prefix + p.as_posix()) == p.read_bytes(), (archive, p)
+print('PASS: 11 toolchain notices in both archives')
+PYNOTICES
 python3 - <<'PYSCAN'
 import os, zipfile, re
 
