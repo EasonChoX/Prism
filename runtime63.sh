@@ -38,6 +38,9 @@ mkdir -p stub/include stub/lib
 export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$stage=/prism-build -ffile-prefix-map=$HOME=/build-home"
 export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$stage=/prism-build -ffile-prefix-map=$HOME=/build-home"
 
-meson setup out dxmt --cross-file "$stage/cross.txt" --buildtype release -Dwine_build_path="$stage/wine-build" -Dnative_llvm_path="$stage/stub"
+meson setup out dxmt --cross-file "$stage/cross.txt" --buildtype release \
+  "-Dc_args=['-ffile-prefix-map=$stage=/prism-build','-ffile-prefix-map=$HOME=/build-home']" \
+  "-Dcpp_args=['-ffile-prefix-map=$stage=/prism-build','-ffile-prefix-map=$HOME=/build-home']" \
+  -Dwine_build_path="$stage/wine-build" -Dnative_llvm_path="$stage/stub"
 ninja -j4 -C out src/d3d11/d3d11.dll src/dxgi/dxgi.dll src/d3d10/d3d10core.dll
 bash "$root/finish63.sh" "$root" "$cache"
