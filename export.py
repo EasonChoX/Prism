@@ -2,7 +2,7 @@
 from pathlib import Path
 import re,zipfile
 root=Path(__file__).resolve().parent
-prefix='Prism-2.0'
+prefix='Prism-2.1'
 dest=root/(prefix+'-GitHub.zip')
 with zipfile.ZipFile(root/(prefix+'-source.zip')) as z:
     files={}

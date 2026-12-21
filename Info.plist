@@ -15,12 +15,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0</string>
+	<string>2.1</string>
 	<key>CFBundleVersion</key>
-	<string>58</string>
+	<string>59</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>在遊戲內使用麥克風進行語音聊天。</string>
+<key>PrismReleaseRepository</key><string>EasonChoX/Prism</string>
 </dict>
 </plist>

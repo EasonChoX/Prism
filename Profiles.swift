@@ -9,10 +9,14 @@ enum Profile {
         enabled && attempt==0 && code != 0 && seconds < 45 && ![130,137,143].contains(code)
     }
     static let legacyRoot:URL? = {
+        #if COMMUNITY
+        return nil
+        #else
         guard ProcessInfo.processInfo.environment["PRISM_CLEAN_TEST"] != "1",
               let path=UserDefaults.standard.persistentDomain(forName:"space.thecgilab.Prism11")?["engineLocation"] as? String,
               path.hasPrefix("/") else {return nil}
         return URL(fileURLWithPath:path)
+        #endif
     }()
     static let legacy:Bool = legacyRoot != nil && !UserDefaults.standard.bool(forKey:"preferPrism140")
     static func runtime()->URL { legacy ? (legacyRoot ?? Bootstrap.runtime) : Bootstrap.runtime }

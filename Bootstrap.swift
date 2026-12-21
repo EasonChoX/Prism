@@ -7,7 +7,14 @@ struct SetupProblem: LocalizedError {
     var errorDescription:String? {message}
 }
 enum Bootstrap {
-    static let home=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Prism")
+    #if COMMUNITY
+    static let directory="PrismCommunity"
+    static let stamp="Prism-community-11.18-081-v1"
+    #else
+    static let directory="Prism"
+    static let stamp="Prism-140-cross-process-v1"
+    #endif
+    static let home=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent(directory)
     static let runtime=home.appendingPathComponent("Runtime-11.18-DXMT-081-Prism140")
     static let winePath="wine"
     static let packages=[
@@ -70,12 +77,21 @@ enum Bootstrap {
         p.waitUntilExit()
         if p.terminationStatus != 0 {throw SetupProblem("Extraction failed · "+url.lastPathComponent)}
     }
+    #if COMMUNITY
+    static let patchHashes = [
+        "x86_64-unix/winemac.so":"a9ec42484c8d97acd36bbeb3e50896a95126cf87392c34d505b7f306cb06a788",
+        "x86_64-windows/d3d10core.dll":"b1ae6d474e8dacae443d3d1ce66e8750238dcb2ff941f19876e9904f2ca63664",
+        "x86_64-windows/d3d11.dll":"f7a88e0c970063bc5919966e6831ae24a000242c0e4591a2770a07c69ae72dbe",
+        "x86_64-windows/dxgi.dll":"92ed6ac27f7c8de575aae0f947df63c7b006b8530ea6cec325f31711af5c21a2"
+    ]
+    #else
     static let patchHashes = [
         "x86_64-unix/winemac.so":"e6566f1394ab6549fa51e2dedd5c16835c8e3f220143b981a3aab38fc074a4e7",
         "x86_64-windows/d3d10core.dll":"dd41a861921fdc08f85966ff7cf752059fadcb1d2089ff211c6410ae85fc86f0",
         "x86_64-windows/d3d11.dll":"9b1afcd4436956db668db749201f7f8bca29a528d775e83dbb6559ecb2d47122",
         "x86_64-windows/dxgi.dll":"173f5c34af45d72f464388614402884533febdd0c94096864b88687d17d0db23"
     ]
+    #endif
     // Reference hashes of unchanged modules on the Build 52 test machine.
     static let reference53=[
         "i386-windows/d3d9.dll":"4d6cc41abf405e990ebe3bd7b687fe6bca33be4b49504c235653ab8087d1f948",
@@ -94,7 +110,6 @@ enum Bootstrap {
             catch {throw SetupProblem("Wine 元件與 Build 53 基準不符 · "+name+"，已保留原檔")}
         }
     }
-    static let stamp="Prism-140-cross-process-v1"
     static func valid(_ dir:URL)->Bool {
         let fs=FileManager.default
         return (try? String(contentsOf:dir.appendingPathComponent("runtime.version"),encoding:.utf8))==stamp &&
@@ -157,9 +172,20 @@ enum Bootstrap {
         try fs.removeItem(at:wineApp)
         let dx=stage.appendingPathComponent("v0.81")
         let lib=wine.appendingPathComponent("lib/wine")
+        #if COMMUNITY
+        let patch=dx
+        let original=stage.appendingPathComponent("PlainGraphics")
+        try fs.createDirectory(at:original,withIntermediateDirectories:true)
+        #else
         let patch=patchRoot ?? Bundle.main.resourceURL!.appendingPathComponent("RuntimePatch")
         progress("正在安裝跨程序圖形修正…")
+        #endif
         for (item,hash) in patchHashes.sorted(by:{$0.key<$1.key}) {
+            #if COMMUNITY
+            if item.hasSuffix(".so") {try verify(lib.appendingPathComponent(item),hash);continue}
+            let old=lib.appendingPathComponent(item)
+            try fs.copyItem(at:old,to:original.appendingPathComponent(old.lastPathComponent))
+            #endif
             let source=patch.appendingPathComponent(item)
             try verify(source,hash)
             let dest=lib.appendingPathComponent(item)

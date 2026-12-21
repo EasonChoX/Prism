@@ -110,7 +110,7 @@ enum Setup56 {
 }
 
 // Maintainers may configure a trusted release repository before signing.
-// No network request until opt-in. Never run code from an update response.
+// The launch check can be disabled. Never run code from an update response.
 enum Updates56 {
     static var repo:String? {
         guard let name=Bundle.main.object(forInfoDictionaryKey:"PrismReleaseRepository") as? String,
@@ -129,7 +129,18 @@ enum Updates56 {
         guard let a=parts(tag),let b=parts(current) else{return false}
         return b.lexicographicallyPrecedes(a)
     }
-    static func check() async throws -> URL? {
+    struct Release:Decodable {
+        let tag_name:String
+        let prerelease:Bool
+        let draft:Bool
+    }
+    static func candidate(_ data:Data,current:String) throws -> String? {
+        let release=try JSONDecoder().decode(Release.self,from:data)
+        guard !release.prerelease,!release.draft,
+              release.tag_name.range(of:"^v?[0-9]+[.][0-9]+(?:[.][0-9]+)?$",options:.regularExpression) != nil else{throw URLError(.cannotParseResponse)}
+        return newer(release.tag_name,than:current) ? release.tag_name:nil
+    }
+    static func check() async throws -> String? {
         guard let repo,let api=URL(string:"https://api.github.com/repos/"+repo+"/releases/latest"),
               let current=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String else{return nil}
         let config=URLSessionConfiguration.ephemeral
@@ -137,9 +148,8 @@ enum Updates56 {
         let session=URLSession(configuration:config)
         defer {session.invalidateAndCancel()}
         let (data,response)=try await session.data(from:api)
-        struct Release:Decodable {let tag_name:String}
+
         guard let http=response as? HTTPURLResponse,http.statusCode==200,http.url?.host=="api.github.com",data.count<2_000_000 else {throw URLError(.badServerResponse)}
-        let release=try JSONDecoder().decode(Release.self,from:data)
-        return newer(release.tag_name,than:current) ? URL(string:"https://github.com/"+repo+"/releases/latest"):nil
+        return try candidate(data,current:current)
     }
 }

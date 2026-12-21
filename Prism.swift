@@ -434,14 +434,18 @@ struct Library: View {
         genericExit=nil
         pending=true;status="正在確認遊戲版本…"
         let option=record(id).choice.rawValue+String(windowed)+(Route55.api[id] == nil ? "":"/55")
-        launchTask=Task { @MainActor in
+        launchTask=Task<Void,Never> { @MainActor in
+            await prepareLaunch59(host,id,option,retried)
+        }
+    }
+    @MainActor private func prepareLaunch59(_ host:Game,_ id:String,_ option:String,_ retried:Bool) async {
         defer{pending=false}
-        let inspected=await Task.detached {
+        let inspected:(GameInspection,String?,[String])=await Task.detached {
             let item=GameMetadata.inspect(host.client,id)
             return (item,Session54.key(host.client,id,item,option),Prerequisites56.missing(item,prefix:host.metalPrefix))
         }.value
         guard !Task.isCancelled else{return}
-        var info=inspected.0
+        let info=inspected.0
         let key=inspected.1 ?? UUID().uuidString
         updateRecord(id){$0.migrateRouting(id:id,key:key)}
         if retried && (info.steamOnly || record(id).choice != .auto || record(id).verified != nil || !info.arch.hasPrefix("x64") || record(id).failed != .dxmt) {status="環境已變更，已取消重試";return}
@@ -454,7 +458,10 @@ struct Library: View {
             let raw=tests55[id+"-"+key] ?? ""
             let prior=record(id)
             guard StoreLink.ready(host,id),!playing,externalRunning.isEmpty,record(id).choice == .auto else{return}
-            let current=await Task.detached{let item=GameMetadata.inspect(host.client,id);return Session54.key(host.client,id,item,option)}.value
+            let current:String?=await Task.detached {
+                let item=GameMetadata.inspect(host.client,id)
+                return Session54.key(host.client,id,item,option)
+            }.value
             guard current==key,!Task.isCancelled else{return}
             if Route55.unityFallback57(id,info,prior),
                (try? CompatibilityLab.preflight(runtime:Bootstrap.runtime,prefix:host.metalPrefix,game:info,mode:.unityGL)) != nil {
@@ -467,16 +474,21 @@ struct Library: View {
                 return
             }
         }
-        let baseline=Set(info.exe.flatMap{GameMonitor.processIDs($0.lastPathComponent)} ?? [])
+        guard !Task.isCancelled, !playing, externalRunning.isEmpty, StoreLink.ready(host,id) else{return}
+        await dispatchLaunch59(host,id,info,choice,retried)
+    }
+    @MainActor private func dispatchLaunch59(_ host:Game,_ id:String,_ inspected:GameInspection,_ choice:GraphicsBackend,_ retried:Bool) async {
+        var info=inspected
+        let baseline:Set<Int32>=Set(info.exe.flatMap{GameMonitor.processIDs($0.lastPathComponent)} ?? [])
         guard baseline.isEmpty else{status="已偵測到相同遊戲程序，取消重複啟動";return}
         let offset=GameMonitor.cursor(GameMonitor.logURL(host.client))
         guard let launchLog=CompatibilityLab.privateLog(id:id) else{error="無法建立獨立診斷紀錄";return}
         info.session=launchLog.deletingPathExtension().lastPathComponent
         let unityLog:URL?=info.engine=="Unity" && (unityTrace || (["1289310","1210250"].contains(id) && record(id).verified==nil)) ? launchLog.deletingPathExtension().appendingPathExtension("unity"):nil
-        let traceArgs=unityLog.map{["-logFile","Z:"+$0.path.replacingOccurrences(of:"/",with:"\\")]} ?? []
+        let traceArgs:[String]=unityLog.map{["-logFile","Z:"+$0.path.replacingOccurrences(of:"/",with:"\\")]} ?? []
         do {
             let handle=try FileHandle(forWritingTo:launchLog);defer{try? handle.close()}
-            let header="PRISM-200-58 · AppID "+id+" · "+choice.rawValue+" · "+info.arch+" · "+Date().description+"\n"
+            let header=["PRISM-210-59","AppID "+id,choice.rawValue,info.arch,Date().description].joined(separator:" · ")+"\n"
             try handle.write(contentsOf:Data(header.utf8))
         } catch {self.error="無法寫入獨立診斷紀錄";return}
         pending=true;status="正在準備 · "+choice.title
@@ -494,7 +506,8 @@ struct Library: View {
                     try CompatibilityLab.preflight(runtime:runtime,prefix:host.metalPrefix,game:info,mode:choice)
                     try Task.checkCancellation()
                     GameMonitor.write(id:id,inspection:info,backend:choice,result:primary ? "要求主 Wine runtime · 依 EXE 架構載入":"要求替代 Wine runtime · 未改動共享 prefix")
-                    run(host,[exe.path]+CompatibilityLab.args(choice,engine:info.engine)+traceArgs,alternate:wine,folder:host.metalPrefix,compatID:id,compatMode:choice,launchLog:launchLog)
+                    let arguments:[String]=[exe.path]+CompatibilityLab.args(choice,engine:info.engine)+traceArgs
+                    run(host,arguments,alternate:wine,folder:host.metalPrefix,compatID:id,compatMode:choice,launchLog:launchLog)
                 } else {
                     let exe=host.client.appendingPathComponent("steam.exe").path
                     guard fm.isReadableFile(atPath:exe) else{throw SetupProblem("找不到 Windows 版 Steam")}
@@ -519,7 +532,6 @@ struct Library: View {
                 GameMonitor.write(id:id,inspection:info,backend:choice,result:"啟動準備失敗")
                 self.error=status
             }
-        }
     }
     @State var showReport=false
     @State var probeRunning=false
@@ -627,7 +639,7 @@ struct Library: View {
             report += "\n實際後端須以載入訊號確認；Steam 重新啟動子程序時可能不沿用直接啟動設定。獨立原始日誌只保存在本機，不包含在這份摘要。"
             let history=GameMonitor.history(id);if !history.isEmpty {report += "\n最近相容性紀錄\n"+history}
         }
-        report=CompatibilityLab.redact("Prism 2.0 (58) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
+        report=CompatibilityLab.redact("Prism 2.1 (59) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
         showReport=true
     }
     @State var settings = false
@@ -642,7 +654,7 @@ struct Library: View {
     func installState(_ host:Game,_ id:String)->SteamInstallState {installStates[id] ?? StoreLink.snapshot(host,id)}
     @State var cover:NSImage?
     func artwork(_ id:String)->URL {
-        fm.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent("space.thecgilab.Prism12/Art/"+id+".jpg")
+        fm.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent((Bundle.main.bundleIdentifier ?? "space.thecgilab.Prism12")+"/Art/"+id+".jpg")
     }
     func fetchArt(_ host:Game,_ id:String) async {
         guard fetch,UInt32(id) != nil,hero(host,id)==nil else {return}
@@ -824,7 +836,41 @@ struct Library: View {
     @State var exporting56=false
     @State var exportMessage56=""
     @State var updateURL56:URL?
-    @AppStorage("checkUpdates56") var checkUpdates56=false
+    @AppStorage("checkUpdates56") var checkUpdates56=true
+    @State var tag59=""
+    @State var checking59=false
+    @State var updateState59=""
+    @State var checkID59=UUID()
+    @State var dismissed59=false
+    @MainActor func checkRelease59() async {
+        let request=UUID()
+        checkID59=request
+        checking59=true
+        updateState59=""
+        defer {if request==checkID59 {checking59=false}}
+        do {
+            let tag=try await Updates56.check()
+            guard request==checkID59,!Task.isCancelled,let repo=Updates56.repo else{return}
+            tag59=tag ?? ""
+            updateURL56=tag.flatMap{URL(string:"https://github.com/"+repo+"/releases/tag/"+$0)}
+            dismissed59=false
+            if tag==nil {updateState59=language=="en" ? "Up to date":"已是最新版本"}
+        } catch {
+            guard request==checkID59,!Task.isCancelled else{return}
+            updateState59=language=="en" ? "Could not read a public release. Try again later.":"無法取得公開發行版本，請稍後重試。"
+        }
+    }
+    @ViewBuilder var updateBanner59:some View {
+        if let url=updateURL56,!dismissed59,!playing {
+            HStack {
+                Image(systemName:"arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                Text((language=="en" ? "New Prism release available · ":"Prism 有新版本 · ")+tag59).bold()
+                Spacer()
+                Button(language=="en" ? "Remind next launch":"下次啟動提醒"){dismissed59=true}
+                Link(ui("查看新版"),destination:url)
+            }.padding(12).background(.regularMaterial)
+        }
+    }
     func recovery56(_ host:Game)->some View {
         Section(ui("本機備份")) {
             Button(ui("匯出已知存檔")) {
@@ -848,7 +894,12 @@ struct Library: View {
             if !exportMessage56.isEmpty {Text(ui(exportMessage56)).textSelection(.enabled)}
             if Updates56.repo != nil {
                 Toggle(ui("啟動時向 GitHub 檢查更新"),isOn:$checkUpdates56)
-                if let url=updateURL56 {Link(ui("查看新版"),destination:url)}
+                HStack {
+                    Button(language=="en" ? "Check now":"立即檢查更新"){Task {await checkRelease59()}}.disabled(checking59)
+                    if checking59 {ProgressView().controlSize(.small)}
+                    if let url=updateURL56 {Link(ui("查看新版")+" "+tag59,destination:url)}
+                }
+                if !updateState59.isEmpty {Text(updateState59).font(.caption)}
             }
         }
     }
@@ -909,7 +960,7 @@ struct Library: View {
                             LabeledContent(ui("遊戲引擎"),value:ui(inspection.engine))
                             LabeledContent(ui("執行檔"),value:ui(inspection.arch))
                             LabeledContent(ui("圖形 API"),value:ui(inspection.apiDescription))
-                            if !Profile.legacy {
+                            if !Profile.legacy && Bundle.main.url(forResource:"cpu-i686",withExtension:"exe",subdirectory:"DiagnosticsLab") != nil {
                                 Button(ui(probeRunning ? "正在檢查架構…" : "檢查 32 / 64 位元相容性")){runArchitectureProbe(g,id)}.disabled(probeRunning || playing || pending || repairing)
                                 if probeRunning {
                                     Button(language=="en" ? "Cancel test":"取消測試"){worker57?.cancel()}
@@ -1069,7 +1120,7 @@ struct Library: View {
                 CompatibilityLab.configure(&env,wine:engine,id:compatID,mode:compatMode)
             }
             if let compatID {
-                let marker="PRISM-200-58 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
+                let marker="PRISM-210-59 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
                 try handle.write(contentsOf:Data(marker.utf8))
             }
             if client {
@@ -1081,7 +1132,7 @@ struct Library: View {
             if isGame {BackroomsRuntime.configure(&env,voice:voiceLaunch,appID:gravitas ? "1067310":"1943950")}
             if collectSpectator {
                 env["WINEDEBUG"]=BackroomsSpectatorDiagnostics.channels
-                let header="PRISM-200-58 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":"patched runtime")+"\n"
+                let header="PRISM-210-59 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":"patched runtime")+"\n"
                 try handle.write(contentsOf:Data(header.utf8))
             }
             env["WINEPREFIX"] = (folder ?? game.prefix).path
@@ -1382,8 +1433,13 @@ struct Library: View {
         } else if let id=g.steamID {steamPage(g,host,id)}
         else {home(g)}
     }
-    var body: some View {
-        NavigationSplitView(columnVisibility:$columns) {
+    private func removeFromList59(_ game:Game) {
+        if let id=game.steamID {hiddenIDs+=","+id}
+        games.removeAll{$0.id==game.id}
+        selection=games.first?.id
+        save()
+    }
+    private var sidebar59:some View {
             List(selection:$selection){
                 Section(ui("遊戲庫")){
                     ForEach(games.filter{query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)}) { g in
@@ -1399,12 +1455,16 @@ struct Library: View {
                             }
                         }.tag(g.id)
                             .contextMenu {
-                                if g.path != nil || g.steamID != nil { Button(ui("從列表移除")){if let id=g.steamID {hiddenIDs+=","+id};games.removeAll{$0.id == g.id}; selection = games.first?.id; save()} }
+                                if g.path != nil || g.steamID != nil { Button(ui("從列表移除")){removeFromList59(g)} }
                             }
                     }
                 }
             }.searchable(text:$query,prompt:ui("搜尋遊戲")).navigationSplitViewColumnWidth(min:185,ideal:225)
             .safeAreaInset(edge:.bottom){Button{entry="";adding=true}label:{Label(ui("加入遊戲"),systemImage:"plus.circle")}.buttonStyle(.plain).padding()}
+    }
+    var body: some View {
+        NavigationSplitView(columnVisibility:$columns) {
+            sidebar59
         } detail: {
             Group {
                 if let game = games.first(where:{$0.id == selection}) {
@@ -1466,9 +1526,13 @@ struct Library: View {
         .confirmationDialog(ui("強制結束此 Steam 環境？"),isPresented:$confirmForce,titleVisibility:.visible){
             Button(ui("強制結束"),role:.destructive){if let host=hostGame{stopSteam(host,force:true)}}
         } message:{Text(ui("只結束 Prism 中這個 Steam 環境的所有 Windows 程序。未儲存的進度可能遺失。"))}
+        .safeAreaInset(edge:.top,spacing:0){updateBanner59}
         .task(id:checkUpdates56) {
+            checkID59=UUID()
+            checking59=false
+            updateState59=""
             updateURL56=nil
-            if checkUpdates56,let url=try? await Updates56.check(),!Task.isCancelled {updateURL56=url}
+            if checkUpdates56 {await checkRelease59()}
         }
         .sheet(isPresented:$settings){
             if let host=hostGame {options(host,games.first{$0.id==selection}?.steamID ?? "1943950")}

@@ -1,14 +1,29 @@
 name: macOS
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   test:
     runs-on: macos-15
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Record compiler and SDK
+        run: |
+          swiftc --version
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-path
       - run: python3 verify56.py
       - run: bash check-source.sh
       - run: PRISM_CLEAN_TEST=1 bash test.sh
-      - if: hashFiles('RuntimePatch/x86_64-windows/d3d11.dll') != ''
-        run: bash package.sh
+      - run: bash build-community.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Prism-Community-arm64
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            Prism-2.1-Community.zip
+            Prism-2.1-Community.sha256

@@ -3,7 +3,7 @@ from pathlib import Path
 import os, subprocess as sp, tempfile, hashlib, plistlib, re
 os.chdir(Path(__file__).resolve().parent)
 info=plistlib.loads(Path('Info.plist').read_bytes())
-assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('2.0','58')
+assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('2.1','59')
 for path in Path('.').rglob('*.sh'):
     sp.run(['bash','-n',str(path)],check=True)
 if Path('RuntimePatch/x86_64-windows/d3d11.dll').exists():
