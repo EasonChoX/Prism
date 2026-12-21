@@ -5,6 +5,7 @@ os.chdir(Path(__file__).resolve().parent)
 info=plistlib.loads(Path('Info.plist').read_bytes())
 assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('2.4','63')
 for path in Path('.').rglob('*.sh'):
+    if '.build' in path.parts: continue
     sp.run(['bash','-n',str(path)],check=True)
 if Path('RuntimePatch/x86_64-windows/d3d11.dll').exists():
     for line in Path('COMPONENTS.sha256').read_text().splitlines():

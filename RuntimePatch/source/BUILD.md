@@ -1,10 +1,10 @@
-# Prism 1.4.0 cross-process runtime build record
+# Prism 2.4 cross-process runtime build record
 
-This is a private test build, not a new Wine implementation. Base Wine is Gcenx Wine Devel 11.18 (x86_64, WoW64), DXMT v0.81 (x86_64). Only four binaries are replaced. No Sake binaries or Apple's D3DMetal / GPTK components are included.
+This is a local verification build, not a new Wine implementation. Base Wine is Gcenx Wine Devel 11.18 (x86_64, WoW64), DXMT v0.81 (x86_64). Only four binaries are replaced. No Sake binaries or Apple's D3DMetal / GPTK components are included.
 
 Sources:
 - https://dl.winehq.org/wine/source/11.x/wine-11.18.tar.xz
-- https://github.com/3Shain/dxmt (v0.81, commit 70e9c188ab5f8b671ce3e3e73a45d3735ba90270; recursive submodules)
+- https://github.com/3Shain/dxmt (v0.81, commit ca4f7fb1865e8b5bf4e09026ed1763898b2e6709, tag object 70e9c188ab5f8b671ce3e3e73a45d3735ba90270; recursive submodules)
 - https://github.com/codeWonderland/neutron (commit 89084b15e2ed756c22c6ac764c308966d6a74de1)
 - https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.18
 
@@ -13,3 +13,5 @@ The patches are copied in this directory under their upstream licenses. The orig
 Build inputs on Apple Silicon: macOS 26.5 SDK, Apple Clang 21, llvm-mingw 20260908 UCRT, bison 3.8.2, flex, Meson 1.10.0, Ninja 1.13.2. Native Wine compiler targets x86_64 with deployment target 13.0. Wine configure: `--with-mingw=llvm-mingw --host=x86_64-apple-darwin --enable-archs=i386,x86_64 --disable-tests --without-x --without-freetype --without-gstreamer --without-sdl --without-gnutls --without-cups --without-sane --without-gphoto --without-ffmpeg --without-krb5 --without-netapi --without-pcap --without-usb --without-inotify --without-capi --without-v4l2 --without-wayland`. Set CC, CXX, OBJC to absolute Apple Clang paths with `-arch x86_64 -isysroot "$SDKROOT"`. Apply Wine patches in the order dxmt, flush-deadlock, gl-context-attribs, remote-metal. Build `dlls/winemac.drv/winemac.so dlls/ntdll/x86_64-windows/libntdll.a dlls/dbghelp/x86_64-windows/libdbghelp.a libs/winecrt0/x86_64-windows/libwinecrt0.a`. Ad-hoc sign winemac.so.
 
 Apply DXMT cross-process-swapchain.patch. Use build-win64.txt with gcc/g++ replaced with x86_64-w64-mingw32-clang/clang++; use the Wine build directory and a stub LLVM directory (include/lib) with Meson release build, target only src/d3d11/d3d11.dll src/dxgi/dxgi.dll src/d3d10/d3d10core.dll. For the matching precompiled shader, locate the MTLB header in official x86_64-windows/d3d11.dll, validate the little-endian length at offset 16 and the shader SHA-256 above, and save exactly that range as src/dxmt/dxmt_command.metallib. Replace the three dxmt_shaders_ir / dxmt_shaders_lib / dxmt_shaders_header assignments in src/dxmt/meson.build with `dxmt_shaders_header = hexdump_generator.process('dxmt_command.metallib')`. Strip the Windows DLLs and write the 17-byte Wine builtin signature (Wine builtin DLL followed by NUL) at offset 64 as upstream does. Bootstrap.swift contains the actual delivered binary hashes. The unchanged winemetal.dll and winemetal.so are obtained from the pinned DXMT archive, with local ad-hoc signing of winemetal.so.
+
+Build 63, 2026-12-21. build-local.sh checks archive hashes, runtime63.sh checks exact Git revisions and applies the swapchain and Meson changes. finish63.sh stages build-specific hashes in a temporary copy of Bootstrap.swift and COMPONENTS.sha256. The reference manifest in Git is unchanged for generated binaries. The three unchanged Wine fallback DLLs and four compiled probe binaries must match the reference manifest. Compiled patch hashes vary by toolchain and path. Do not mix artifacts across builds.

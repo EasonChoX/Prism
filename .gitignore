@@ -21,3 +21,4 @@ Prism.png
 *.mobileprovision
 *.pem
 Prism-*-Community.sha256
+dist/

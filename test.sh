@@ -440,7 +440,11 @@ if ProcessInfo.processInfo.environment["PRISM_LOCAL_AUDIT"]=="1" {
     }
 }
 if ProcessInfo.processInfo.environment["PRISM_CLEAN_TEST"]=="1" {precondition(!Profile.legacy);print("PASS · legacy preference excluded")}
-precondition(Bootstrap.patchHashes["x86_64-windows/dxgi.dll"]=="173f5c34af45d72f464388614402884533febdd0c94096864b88687d17d0db23")
+let manifest63=try String(contentsOfFile:"COMPONENTS.sha256",encoding:.utf8)
+precondition(Set(Bootstrap.patchHashes.keys)==Set(["x86_64-windows/dxgi.dll","x86_64-windows/d3d11.dll","x86_64-windows/d3d10core.dll","x86_64-unix/winemac.so"]))
+for (name,digest) in Bootstrap.patchHashes {
+    precondition(digest.count==64 && manifest63.split(separator:"\n").contains(Substring(digest+"  RuntimePatch/"+name)))
+}
 precondition(Bootstrap.directory=="Prism" && Bootstrap.stamp=="Prism-140-cross-process-v1")
 precondition(SteamIsolation.report("PRISM-140 Steam patched").hasPrefix("跨程序修正"))
 print("PASS · Build 63 single runtime")

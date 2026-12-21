@@ -7,13 +7,15 @@
 
 Prism runs Windows games through Wine and Steam on Apple silicon Macs running macOS 14 or later. One app uses the original Prism preferences and Steam library. Previous PrismCommunity data stays separate and untouched. Close all previous versions before opening Prism.
 
-Source checks require Swift, macOS SDK 26 or later and Python 3. To package the same app from this source export, supply a trusted existing Prism 2.3 Finder app with matching resources. The export excludes the private icon and compiled third-party inputs.
+Build on Apple silicon with Xcode or Command Line Tools (SDK 26.5 recommended), Python 3, Git, GNU Bison 3.8.2, Ninja and Meson 1.10.0. Use a fresh directory without spaces. Downloads verified Wine and DXMT inputs and LLVM-MinGW. Compiles the patched modules, x86/x64 probes, icon and launcher. No previous app required. The base runtime still downloads at first setup.
 
 ```sh
-python3 verify56.py
-bash check-source.sh
-PRISM_CLEAN_TEST=1 bash test.sh
-bash build-local.sh "/path/to/Prism 2.3.app"
+brew install bison ninja
+python3 -m venv .build/meson
+.build/meson/bin/pip install meson==1.10.0
+export PATH="$(brew --prefix bison)/bin:$PWD/.build/meson/bin:$PATH"
+bash build-local.sh
+(cd dist && shasum -a 256 -c Prism-2.4-Finder.sha256)
 ```
 
-[Release checks](RELEASE.md)
+[Release checks / 發布前檢查](RELEASE.md) · [Runtime sources / 元件來源](RuntimePatch/source/BUILD.md)

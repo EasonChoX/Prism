@@ -7,13 +7,15 @@
 
 Prism 在 Apple Silicon Mac 上透過 Wine 和 Steam 執行 Windows 遊戲，最低支援 macOS 14。所有建置使用同一個 Prism.app、原有偏好設定與 Steam 遊戲庫。舊 PrismCommunity 資料保留在原處，不自動合併。開啟前請先退出舊版。
 
-檢查原始碼需要 Swift、macOS SDK 26 以上及 Python 3。公開包排除私人圖示和第三方預編譯元件。重建完整 App 需提供可信的 Prism 2.3 Finder 版程式，腳本會核對資源雜湊。
+請在 Apple Silicon Mac 使用沒有空格的全新目錄，先安裝 Xcode 或 Command Line Tools（建議 SDK 26.5）、Python 3、Git 和 Homebrew。下列指令會安裝建置工具，下載並驗證上游材料，編譯修改過的 Wine 與 DXMT 模組、診斷工具、圖示和啟動器。無須舊版 Prism。首次設定仍會下載基礎執行環境。
 
 ```sh
-python3 verify56.py
-bash check-source.sh
-PRISM_CLEAN_TEST=1 bash test.sh
-bash build-local.sh "/path/to/Prism 2.3.app"
+brew install bison ninja
+python3 -m venv .build/meson
+.build/meson/bin/pip install meson==1.10.0
+export PATH="$(brew --prefix bison)/bin:$PWD/.build/meson/bin:$PATH"
+bash build-local.sh
+(cd dist && shasum -a 256 -c Prism-2.4-Finder.sha256)
 ```
 
-[Release checks](RELEASE.md)
+[Release checks / 發布前檢查](RELEASE.md) · [Runtime sources / 元件來源](RuntimePatch/source/BUILD.md)
