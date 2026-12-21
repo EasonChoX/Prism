@@ -93,6 +93,12 @@ with zipfile.ZipFile("Prism-2.4-Finder.zip") as archive:
                 data, count = re.subn(pattern, b"<UPSTREAM>", data)
                 accepted += count
 
+        if name == "Prism.app/Contents/MacOS/Prism":
+            data = data.replace(
+                rb"(?i)/Users/[^/\s]+",
+                b"<PRIVACY_REGEX>"
+            )
+
         if home in data or b"/Users/" in data:
             print("Unexpected home path in:", name)
             failed = True
