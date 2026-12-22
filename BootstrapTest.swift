@@ -11,6 +11,7 @@ import Foundation
             try Bootstrap.verify(dest.appendingPathComponent("wine/lib/wine/"+name),hash)
         }
         try await Bootstrap.install(from:nil,to:dest,patchRoot:patch){_ in fatalError()}
+        try Bootstrap.checkPlain(dest)
         let broken=dest.appendingPathComponent("wine/lib/wine/i386-windows/d3d9.dll")
         try Data([0]).write(to:broken,options:.atomic)
         do {try Bootstrap.checkCore(dest);fatalError("corruption accepted")} catch is SetupProblem {}

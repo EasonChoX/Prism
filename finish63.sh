@@ -3,7 +3,7 @@ set -euo pipefail
 root=$1
 cache=$2
 stage=$PWD
-mkdir -p kit/RuntimePatch/{PlainGraphics,x86_64-unix,x86_64-windows} kit/DiagnosticsLab
+mkdir -p kit/RuntimePatch/{x86_64-unix,x86_64-windows} kit/DiagnosticsLab
 cp "$root"/*.{swift,py,sh,c,md,csv} "$root"/{Info.plist,LICENSE,First-Launch.txt,COMPONENTS.sha256,.gitignore} kit/
 cp -R "$root/.github" kit/
 cp -R "$root/RuntimePatch/source" kit/RuntimePatch/
@@ -27,8 +27,6 @@ codesign --force --sign - kit/RuntimePatch/x86_64-unix/winemac.so
 for dll in d3d11/d3d11 dxgi/dxgi d3d10/d3d10core; do
  x86_64-w64-mingw32-strip -o "kit/RuntimePatch/x86_64-windows/${dll#*/}.dll" "out/src/$dll.dll"
 done
-tar xf "$cache/wine-devel-11.18-macos-x64.tar.xz" --include '*/lib/wine/x86_64-windows/d3d11.dll' --include '*/lib/wine/x86_64-windows/dxgi.dll' --include '*/lib/wine/x86_64-windows/d3d10core.dll'
-cp "Wine Devel.app/Contents/Resources/wine/lib/wine/x86_64-windows/"*.dll kit/RuntimePatch/PlainGraphics/
 cd kit
 bash DiagnosticsLab/build-probes.sh
 python3 - <<'PY'

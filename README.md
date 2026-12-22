@@ -19,3 +19,6 @@ bash build-local.sh
 ```
 
 [Release checks / 發布前檢查](RELEASE.md) · [Runtime sources / 元件來源](RuntimePatch/source/BUILD.md)
+
+## Public packaging revision 1
+See [release notes](RELEASE.md) and [third-party notices](THIRD_PARTY.md). The Wine fallback files are retained locally at setup. Existing users may need to rerun setup. This is an ad hoc signed build without Apple notarization.

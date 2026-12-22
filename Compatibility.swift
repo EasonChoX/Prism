@@ -146,7 +146,7 @@ struct GameInspection {var launcher:URL?;var steamOnly=false;var session="";var 
 
 enum AlternativeRuntime {
     static let root=Bootstrap.home.appendingPathComponent("WineD3D-11.18-Prism141")
-    static let hashes=["d3d10core.dll":"67fb5f0fd34e85fb1b28e53a3df58a7a3f87c3c62eeb9015b37c8eb844df8ae7","d3d11.dll":"7bf726681f71e0249ae04b03897f6af8b7e340ea7f34d69996e77d6746c42b7b","dxgi.dll":"0cd018caada542c6a9fabf2fb60d63c0b6b0e4b9fe8182993f390debe5faf5d6"]
+    static let hashes=Bootstrap.plainHashes
     static let wine=root.appendingPathComponent("wine/bin/wine").path
     static func ready()->Bool {
         guard FileManager.default.isExecutableFile(atPath:wine) else{return false}
@@ -166,9 +166,9 @@ enum AlternativeRuntime {
         defer{try? f.removeItem(at:stage)}
         try f.createDirectory(at:stage,withIntermediateDirectories:true)
         try f.copyItem(at:Bootstrap.runtime.appendingPathComponent("wine"),to:stage.appendingPathComponent("wine"))
-        guard let resources=Bundle.main.resourceURL else{throw SetupProblem("找不到圖形元件")}
+        let resources=Bootstrap.runtime
         for (name,hash) in hashes {
-            let source=resources.appendingPathComponent("RuntimePatch/PlainGraphics/"+name)
+            let source=resources.appendingPathComponent("PlainGraphics/"+name)
             try Bootstrap.verify(source,hash)
             let dest=stage.appendingPathComponent("wine/lib/wine/x86_64-windows/"+name)
             try f.removeItem(at:dest);try f.copyItem(at:source,to:dest);try Bootstrap.verify(dest,hash)

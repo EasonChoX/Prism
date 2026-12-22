@@ -8,6 +8,8 @@ target="Prism.app"
 app="$stage/$target/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 cp Info.plist "$app/"
+test ! -e RuntimePatch/PlainGraphics
+cp LICENSE THIRD_PARTY.md "$app/Resources/"
 bash helper.sh "$app/Helpers"
 ditto --norsrc --noextattr RuntimePatch "$app/Resources/RuntimePatch"
 for key in CFBundleName CFBundleDisplayName; do plutil -replace "$key" -string "Prism" "$app/Info.plist"; done

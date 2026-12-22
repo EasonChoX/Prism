@@ -72,11 +72,15 @@ enum Bootstrap {
         p.waitUntilExit()
         if p.terminationStatus != 0 {throw SetupProblem("Extraction failed · "+url.lastPathComponent)}
     }
+    static let plainHashes=["d3d10core.dll":"67fb5f0fd34e85fb1b28e53a3df58a7a3f87c3c62eeb9015b37c8eb844df8ae7","d3d11.dll":"7bf726681f71e0249ae04b03897f6af8b7e340ea7f34d69996e77d6746c42b7b","dxgi.dll":"0cd018caada542c6a9fabf2fb60d63c0b6b0e4b9fe8182993f390debe5faf5d6"]
+    static func checkPlain(_ dir:URL) throws {
+        for (name,hash) in plainHashes {try verify(dir.appendingPathComponent("PlainGraphics/"+name),hash)}
+    }
     static let patchHashes = [
-        "x86_64-unix/winemac.so":"e6566f1394ab6549fa51e2dedd5c16835c8e3f220143b981a3aab38fc074a4e7",
-        "x86_64-windows/d3d10core.dll":"dd41a861921fdc08f85966ff7cf752059fadcb1d2089ff211c6410ae85fc86f0",
-        "x86_64-windows/d3d11.dll":"9b1afcd4436956db668db749201f7f8bca29a528d775e83dbb6559ecb2d47122",
-        "x86_64-windows/dxgi.dll":"173f5c34af45d72f464388614402884533febdd0c94096864b88687d17d0db23"
+        "x86_64-unix/winemac.so":"bc7a1757757d6aa46f72d96587a7cc47870a3d369ced9b1e63773e224d434c92",
+        "x86_64-windows/d3d10core.dll":"86b4945cf1cdd3d21dd661f3c24eef9a2431deadde63913fded60374c35d09a4",
+        "x86_64-windows/d3d11.dll":"09db54818874ca76b55a442259e2fae28b0ba122ee284b7050fff1cff112a355",
+        "x86_64-windows/dxgi.dll":"8d0e7e8ce06c08842c065b8d1edf2df3362fe9d30bdcd6903955ea2c84215f2d"
     ]
     // Reference hashes of unchanged modules on the Build 52 test machine.
     static let reference53=[
@@ -90,6 +94,7 @@ enum Bootstrap {
         "x86_64-windows/winemetal.dll":"41b5e68aaed2b8625e096faefa6e10aa8a9461b31747232be9cfe968442dbb77",
     ]
     static func checkCore(_ dir:URL) throws {
+        try checkPlain(dir)
         let lib=dir.appendingPathComponent(winePath+"/lib/wine")
         for (name,hash) in patchHashes.merging(reference53,uniquingKeysWith:{a,_ in a}) {
             do {try verify(lib.appendingPathComponent(name),hash)}
@@ -99,6 +104,7 @@ enum Bootstrap {
     static func valid(_ dir:URL)->Bool {
         let fs=FileManager.default
         return (try? String(contentsOf:dir.appendingPathComponent("runtime.version"),encoding:.utf8))==stamp &&
+        plainHashes.keys.allSatisfy{fs.isReadableFile(atPath:dir.appendingPathComponent("PlainGraphics/"+$0).path)} &&
         fs.isExecutableFile(atPath:dir.appendingPathComponent(winePath+"/bin/wine").path) &&
         fs.isExecutableFile(atPath:dir.appendingPathComponent(winePath+"/bin/wineserver").path) &&
         (Array(patchHashes.keys)+Array(reference53.keys)+["x86_64-unix/winemetal.so","x86_64-windows/winemetal.dll"]).allSatisfy{fs.isReadableFile(atPath:dir.appendingPathComponent(winePath+"/lib/wine/"+$0).path)}
@@ -158,6 +164,13 @@ enum Bootstrap {
         try fs.removeItem(at:wineApp)
         let dx=stage.appendingPathComponent("v0.81")
         let lib=wine.appendingPathComponent("lib/wine")
+        // Preserve the verified upstream originals locally before applying DXMT.
+        let plain=stage.appendingPathComponent("PlainGraphics")
+        try fs.createDirectory(at:plain,withIntermediateDirectories:false)
+        for name in plainHashes.keys {
+            try fs.copyItem(at:lib.appendingPathComponent("x86_64-windows/"+name),to:plain.appendingPathComponent(name))
+        }
+        try checkPlain(stage)
         let patch=patchRoot ?? Bundle.main.resourceURL!.appendingPathComponent("RuntimePatch")
         progress("正在安裝跨程序圖形修正…")
         for (item,hash) in patchHashes.sorted(by:{$0.key<$1.key}) {

@@ -19,3 +19,4 @@ bash build-local.sh
 ```
 
 [Release checks / 發布前檢查](RELEASE.md) · [Runtime sources / 元件來源](RuntimePatch/source/BUILD.md)
+本次修訂於初次設定時在使用者電腦保留 Wine 備用元件。舊版升級可能需要重新設定。未經 Apple 公證。詳見 RELEASE.md。

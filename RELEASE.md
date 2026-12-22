@@ -1,11 +1,5 @@
-# Prism 2.4 · Build 63
+# 2.4 (63) public packaging revision 1 — 2026-12-21
 
-Run bash build-local.sh from the source root on an Apple silicon Mac. No prior Prism app, Steam library, account or Apple developer credentials are inputs. Use a path without whitespace for Wine. Build directories are retained under .build for inspection. Only share the reviewed source tree. Never publish .build, logs or the entire workspace.
+Based on 41f1cd2. The launcher now preserves and checks three Wine fallback DLLs during installation. They are excluded from the app. Upgrading an older runtime can require a fresh setup. Exit Steam and games and back up saves before upgrading. Existing 2.4 users must manually update. This revision uses ad hoc signing, without Apple notarization. Individual games and upgrades on other Macs remain unverified.
 
-The Actions package job runs for private repository main pushes and manual dispatch only. Check its logs and extracted ZIP, the bundled notices and the matching source archives before considering publication. Public pushes and pull requests run launcher checks only. A prior green check does not cover this job.
-
-The app uses ad hoc signing. No Developer ID signature or Apple notarization. Test cold install, upgrade and rollback with a backup on a separate account. Exit all games and Steam first. Build-specific hashes may trigger runtime repair. Do not alternate builds during testing. Existing saves and Steam paths are unchanged. Compatibility of individual games remains unverified.
-
-The version stays 2.4 (63). Previously downloaded 2.4 clients will not see a higher version. Identify this candidate by its ZIP SHA-256.
-
-Publication gate: keep binary packaging private until the Gcenx fallback DLL corresponding source, DXMT shader and other bundled runtime provenance and applicable redistribution obligations are resolved. Verify both ZIP checksums, included notices, and Git history/privacy before publishing.
+Use the Finder ZIP for installation. Publish the Inputs ZIP next to it and keep both available together. The GitHub ZIP contains launcher source and patch files only. For builds see README.md. Do not publish raw logs, caches or private Actions artifacts.
