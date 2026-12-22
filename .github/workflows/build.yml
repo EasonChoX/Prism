@@ -1,10 +1,23 @@
 name: macOS
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner for independent validation
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    env:
+      PRISM_TEST_TARGET: ${{ inputs.runner == 'macos-26-intel' && 'x86_64-apple-macosx14.0' || 'arm64-apple-macosx14.0' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -12,6 +25,7 @@ jobs:
           persist-credentials: false
       - name: Record compiler and SDK
         run: |
+          uname -m
           swiftc --version
           xcodebuild -version
           xcrun --sdk macosx --show-sdk-path
@@ -20,8 +34,10 @@ jobs:
       - run: PRISM_CLEAN_TEST=1 bash test.sh
   package:
     needs: test
-    if: github.event.repository.private && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
-    runs-on: macos-26
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    env:
+      PRISM_TEST_TARGET: ${{ inputs.runner == 'macos-26-intel' && 'x86_64-apple-macosx14.0' || 'arm64-apple-macosx14.0' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -29,16 +45,21 @@ jobs:
           persist-credentials: false
       - name: Build and verify Prism
         run: |
+          uname -m
           brew install bison ninja
           python3 -m venv "$RUNNER_TEMP/meson"
           "$RUNNER_TEMP/meson/bin/pip" install meson==1.10.0
           export PATH="$(brew --prefix bison)/bin:$RUNNER_TEMP/meson/bin:$PATH"
           bash build-local.sh
+          kits=(.build/run.*/kit)
+          test "${#kits[@]}" -eq 1
+          bash "${kits[0]}/offline-test.sh" "$PWD/.build/cache"
           cd dist
           shasum -a 256 -c Prism-2.5-Finder.sha256
           shasum -a 256 -c Prism-2.5-Inputs.sha256
           unzip -tq Prism-2.5-Inputs.zip
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.private
         with:
           name: Prism-2.5-Build64
           path: dist/
