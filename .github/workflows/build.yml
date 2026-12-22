@@ -20,7 +20,7 @@ jobs:
       - run: PRISM_CLEAN_TEST=1 bash test.sh
   package:
     needs: test
-    if: github.event.repository.private && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -34,11 +34,15 @@ jobs:
           "$RUNNER_TEMP/meson/bin/pip" install meson==1.10.0
           export PATH="$(brew --prefix bison)/bin:$RUNNER_TEMP/meson/bin:$PATH"
           bash build-local.sh
+          kits=(.build/run.*/kit)
+          test "${#kits[@]}" -eq 1
+          bash "${kits[0]}/offline-test.sh" "$PWD/.build/cache"
           cd dist
           shasum -a 256 -c Prism-2.4-Finder.sha256
           shasum -a 256 -c Prism-2.4-Inputs.sha256
           unzip -tq Prism-2.4-Inputs.zip
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.private
         with:
           name: Prism-2.4-Build63
           path: dist/
