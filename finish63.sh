@@ -62,7 +62,7 @@ from zipfile import ZipFile
 base = Path('RuntimePatch/source/Toolchain-Licenses')
 files = sorted(base.iterdir())
 assert len(files) == 11 and all(p.is_file() and p.stat().st_size for p in files)
-for archive, prefix in [('Prism-2.4-Finder.zip', 'Prism.app/Contents/Resources/'), ('Prism-2.4-GitHub.zip', '')]:
+for archive, prefix in [('Prism-2.5-Finder.zip', 'Prism.app/Contents/Resources/'), ('Prism-2.5-GitHub.zip', '')]:
     with ZipFile(archive) as z:
         for p in files:
             assert z.read(prefix + p.as_posix()) == p.read_bytes(), (archive, p)
@@ -96,7 +96,7 @@ for filename in (
 failed = False
 accepted = 0
 
-with zipfile.ZipFile("Prism-2.4-Finder.zip") as archive:
+with zipfile.ZipFile("Prism-2.5-Finder.zip") as archive:
     for name in archive.namelist():
         data = archive.read(name)
         is_runtime = name.startswith((
@@ -127,19 +127,19 @@ if failed:
 
 print("PASS: privacy verification")
 PYSCAN
-shasum -a256 Prism-2.4-Finder.zip > Prism-2.4-Finder.sha256
+shasum -a256 Prism-2.5-Finder.zip > Prism-2.5-Finder.sha256
 mkdir -p "$root/dist"
-cp Prism-2.4-Finder.{zip,sha256} COMPONENTS.sha256 "$root/dist/"
+cp Prism-2.5-Finder.{zip,sha256} COMPONENTS.sha256 "$root/dist/"
 cd "$stage"
 mkdir -p sources
 cp -L "$cache/wine-11.18.tar.xz" sources/
 for dir in dxmt dxmt/include/native/directx dxmt/external/nvapi; do
   git -C "$dir" archive --prefix="$dir/" --format=tar.gz HEAD > "sources/${dir##*/}.tar.gz"
 done
-cp kit/Prism-2.4-GitHub.zip sources/launcher-and-patches.zip
+cp kit/Prism-2.5-GitHub.zip sources/launcher-and-patches.zip
 cp kit/COMPONENTS.sha256 sources/
 cp "$root/THIRD_PARTY.md" sources/
 (cd sources && shasum -a256 *.gz *.xz *.zip > SHA256SUMS)
-zip -0qr Prism-2.4-Inputs.zip sources
-cp Prism-2.4-Inputs.zip "$root/dist/"
-(cd "$root/dist" && shasum -a256 Prism-2.4-Inputs.zip > Prism-2.4-Inputs.sha256)
+zip -0qr Prism-2.5-Inputs.zip sources
+cp Prism-2.5-Inputs.zip "$root/dist/"
+(cd "$root/dist" && shasum -a256 Prism-2.5-Inputs.zip > Prism-2.5-Inputs.sha256)

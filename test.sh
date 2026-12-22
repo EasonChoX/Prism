@@ -452,9 +452,9 @@ let labSummary=ArchitectureProbe.summarize("=== gl i686 ===\nD3D11CreateDevice H
 precondition(labSummary.contains("32 位元") && labSummary.contains("64 位元") && labSummary.contains("0x80004005") && !labSummary.contains("private@example.com"))
 print("PASS")
 SWIFT
-swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target "${PRISM_TEST_TARGET:-arm64-apple-macosx14.0}" -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" "$tmp/test.swift" -o "$tmp/test"
+swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-macosx14.0 -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" "$tmp/test.swift" -o "$tmp/test"
 "$tmp/test" "$tmp"
 if sed -n '/^[ ]*\.onAppear{/,/}.alert/p' Prism.swift | grep -Eq 'start\(|sendSteam\(|run\(|metal\('; then exit 1; fi
 if grep -Eq -- '"-cef-disable-gpu"' Prism.swift Profiles.swift; then exit 1; fi
-swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target "${PRISM_TEST_TARGET:-arm64-apple-macosx14.0}" -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" Setup56.swift Bootstrap.swift Profiles.swift SetupTests56.swift -o "$tmp/setup-test"
+swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-macosx14.0 -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" Setup56.swift Bootstrap.swift Profiles.swift SetupTests56.swift -o "$tmp/setup-test"
 "$tmp/setup-test"

@@ -19,20 +19,26 @@ enum Setup56 {
     static func translated() async throws ->Bool {
         try await invoke("/usr/bin/arch",["-x86_64","/usr/bin/true"],6)
     }
-    static func ensure(check:() async throws ->Bool,request:() async throws ->Void) async throws {
+    static func ensure(attempts:Int=1,pause:() async throws ->Void = {try await Task.sleep(nanoseconds:2_000_000_000)},check:() async throws ->Bool,request:() async throws ->Void) async throws {
         if try await check(){return}
         try Task.checkCancellation()
         try await request()
         try Task.checkCancellation()
-        guard try await check() else {throw SetupProblem("Rosetta 尚未就緒。請完成系統安裝後重試。")}
+        for i in 0..<attempts {
+            if i>0 {try await pause()}
+            try Task.checkCancellation()
+            if try await check(){return}
+        }
+        throw SetupProblem("Rosetta 尚未就緒。請完成系統安裝後重試。")
     }
     @MainActor static func rosetta(_ progress:(String)->Void) async throws {
         progress("正在檢查 Rosetta…")
-        try await ensure(check:translated,request:{
+        try await ensure(attempts:90,check:translated,request:{
             progress("請在 macOS 提示中安裝 Rosetta，完成後會自動繼續。")
             let app=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/IntelCheck.app")
             guard FileManager.default.isExecutableFile(atPath:app.appendingPathComponent("Contents/MacOS/IntelCheck").path) else {throw SetupProblem("IntelCheck.app missing")}
-            _ = try await invoke("/usr/bin/open",["-W","-n",app.path],600)
+            _ = try await invoke("/usr/bin/open",["-n",app.path],15)
+            try Task.checkCancellation()
         })
     }
     static func idle() throws {

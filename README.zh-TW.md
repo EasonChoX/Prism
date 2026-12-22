@@ -1,4 +1,4 @@
-# Prism 2.4 · Build 63
+# Prism 2.5 · Build 64
 
 [首次開啟與安全性 / First launch](First-Launch.txt)
 
@@ -15,7 +15,7 @@ python3 -m venv .build/meson
 .build/meson/bin/pip install meson==1.10.0
 export PATH="$(brew --prefix bison)/bin:$PWD/.build/meson/bin:$PATH"
 bash build-local.sh
-(cd dist && shasum -a 256 -c Prism-2.4-Finder.sha256)
+(cd dist && shasum -a 256 -c Prism-2.5-Finder.sha256)
 ```
 
 [Release checks / 發布前檢查](RELEASE.md) · [Runtime sources / 元件來源](RuntimePatch/source/BUILD.md)

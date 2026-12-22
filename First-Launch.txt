@@ -1,13 +1,3 @@
-Prism ｜ 首次開啟與安全性
+若官方下載的檔案因無法驗證開發者而被阻擋，請到「系統設定」→「隱私權與安全性」→「強制開啟」。
 
-1. 將 Prism.app 移到「應用程式」並嘗試打開。本測試版尚未經 Apple 公證。
-2. 如果 macOS 只提示無法驗證開發者或 Apple 無法驗證是否含有可能損害 Mac 的惡意軟體，請先確認下載來源可信且檔案未被修改。確認後才到「系統設定」→「隱私權與安全性」→「安全性」，核對被阻擋的檔名，按「強制打開」並確認。
-3. 在 Prism 點「設定並開啟 Steam」。Wine 若另被攔截，請重新核對來源與警告內容。若設定中斷，回到 Prism 重試。
-若出現「會損害你的電腦」、惡意軟體或檔案損毀警告，請停止，不要強制開啟。
-https://support.apple.com/zh-tw/102445
-
-Prism | First launch
-
-Move Prism.app to Applications and try opening it. This test build is not notarized. If macOS cannot verify the developer or check for malware that may harm your Mac, confirm the source and integrity before using System Settings → Privacy & Security → Security → Open Anyway for the named file. Choose Set Up and Open Steam. Wine may be checked separately. Review the warning again and retry setup if needed.
-Stop if macOS reports damage, malware or that the file will harm your computer.
-https://support.apple.com/en-us/102445
+For a verified official download blocked as an unidentified developer, go to System Settings → Privacy & Security → Open Anyway.

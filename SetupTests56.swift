@@ -1,6 +1,10 @@
 import Foundation
 @main struct SetupTests56 {
     static func main() async throws {
+        var polls=0, prompts=0
+        try await Setup56.ensure(attempts:4,pause:{},check:{polls+=1;return polls==4},request:{prompts+=1})
+        precondition(polls==4 && prompts==1)
+        print("PASS delayed Rosetta, single request")
         var requests=0
         var checks=0
         try await Setup56.ensure(check:{true},request:{requests+=1})

@@ -3,7 +3,7 @@ from pathlib import Path
 import os, subprocess as sp, tempfile, hashlib, plistlib, re
 os.chdir(Path(__file__).resolve().parent)
 info=plistlib.loads(Path('Info.plist').read_bytes())
-assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('2.4','63')
+assert (info['CFBundleShortVersionString'],info['CFBundleVersion'])==('2.5','64')
 for path in Path('.').rglob('*.sh'):
     if '.build' in path.parts: continue
     sp.run(['bash','-n',str(path)],check=True)

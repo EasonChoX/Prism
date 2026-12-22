@@ -291,7 +291,8 @@ struct Library: View {
     }
     @AppStorage("library") var data = Data()
     @AppStorage("hiddenSteamIDs") var hiddenIDs = ""
-    @State var games = [Game(name:"Escape the Backrooms")]
+    @State var games = [Game]()
+    @State private var steamHost = Game(name:"Steam")
     @State var selection: UUID?
     @State var query = ""
     @State var status = ""
@@ -510,7 +511,7 @@ struct Library: View {
         let traceArgs:[String]=unityLog.map{["-logFile","Z:"+$0.path.replacingOccurrences(of:"/",with:"\\")]} ?? []
         do {
             let handle=try FileHandle(forWritingTo:launchLog);defer{try? handle.close()}
-            let header=["PRISM-24-63","AppID "+id,choice.rawValue,info.arch,Date().description].joined(separator:" · ")+"\n"
+            let header=["PRISM-25-64","AppID "+id,choice.rawValue,info.arch,Date().description].joined(separator:" · ")+"\n"
             try handle.write(contentsOf:Data(header.utf8))
         } catch {self.error="無法寫入獨立診斷紀錄";return}
         pending=true;status="正在準備 · "+choice.title
@@ -661,7 +662,7 @@ struct Library: View {
             report += "\n實際後端須以載入訊號確認；Steam 重新啟動子程序時可能不沿用直接啟動設定。獨立原始日誌只保存在本機，不包含在這份摘要。"
             let history=GameMonitor.history(id);if !history.isEmpty {report += "\n最近相容性紀錄\n"+history}
         }
-        report=CompatibilityLab.redact("Prism 2.4 (63) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
+        report=CompatibilityLab.redact("Prism 2.5 (64) · "+ISO8601DateFormatter().string(from:Date())+"\n"+report)
         showReport=true
     }
     @State var settings = false
@@ -742,11 +743,11 @@ struct Library: View {
     @State var entry=""
     @AppStorage("lastSteamSelection") var lastSteamSelection=""
 
-    var hostGame: Game? {games.first{$0.path == nil && $0.steamID == nil}}
+    var hostGame: Game? {games.first{$0.path == nil && $0.steamID == nil} ?? steamHost}
     func include(_ info:(String,String)){
         hiddenIDs=hiddenIDs.split(separator:",").filter{$0 != info.0}.joined(separator:",")
         let title=hostGame.flatMap{GameMetadata.title($0.client,info.0)} ?? info.1
-        let g=games.first{$0.steamID == info.0 || (info.0=="1943950" && $0.path==nil && $0.steamID==nil)} ?? Game(name:title,steamID:info.0)
+        let g=games.first{$0.steamID == info.0 || (info.0=="1943950" && $0.path==nil && $0.steamID==nil)} ?? (info.0=="1943950" ? Game(name:"Escape the Backrooms") : Game(name:title,steamID:info.0))
         if !games.contains(where:{$0.id==g.id}) {games.append(g);save()}
         query=""
         selection=g.id
@@ -770,7 +771,7 @@ struct Library: View {
                     Image(systemName:"gamecontroller.fill").font(.title).foregroundStyle(.indigo)
                     VStack(alignment:.leading){Text(info.1).bold();Text(ui(info.0=="1067310" ? "免費 · 第一人稱解謎 · 8 GB":"Steam · "+info.0)).foregroundStyle(.secondary)}
                     Spacer()
-                    Button(ui(games.contains{$0.steamID==info.0} || info.0=="1943950" ? "查看遊戲":"加入遊戲")){include(info)}.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    Button(ui(games.contains{$0.steamID==info.0 || (info.0=="1943950" && $0.path==nil && $0.steamID==nil)} ? "查看遊戲":"加入遊戲")){include(info)}.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:14))
             } else {Text(ui("請貼上 store.steampowered.com/app/ 開頭的完整商店網址。")).foregroundStyle(.secondary)}
             Divider()
@@ -1152,7 +1153,7 @@ struct Library: View {
                 CompatibilityLab.configure(&env,wine:engine,id:compatID,mode:compatMode)
             }
             if let compatID {
-                let marker="PRISM-24-63 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
+                let marker="PRISM-25-64 · AppID "+compatID+" · "+compatMode.rawValue+" · "+Date().description+"\n"
                 try handle.write(contentsOf:Data(marker.utf8))
             }
             if client {
@@ -1164,7 +1165,7 @@ struct Library: View {
             if isGame {BackroomsRuntime.configure(&env,voice:voiceLaunch,appID:gravitas ? "1067310":"1943950")}
             if collectSpectator {
                 env["WINEDEBUG"]=BackroomsSpectatorDiagnostics.channels
-                let header="PRISM-24-63 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":SteamIsolation.mode61)+"\n"
+                let header="PRISM-25-64 SPECTATOR_DIAGNOSTICS · "+ISO8601DateFormatter().string(from:Date())+" · requested DX11 · "+(Profile.legacy ? "legacy runtime":SteamIsolation.mode61)+"\n"
                 try handle.write(contentsOf:Data(header.utf8))
             }
             env["WINEPREFIX"] = (folder ?? game.prefix).path
@@ -1350,9 +1351,7 @@ struct Library: View {
         let en=language=="en"
         let alert=NSAlert()
         alert.messageText=en ? "Opening Prism and Wine for the first time" : "首次開啟 Prism 和 Wine"
-        alert.informativeText=en ?
-        "Setup downloads Wine, DXMT and Steam. macOS may check Wine separately.\n\nIf macOS cannot verify the developer or check for malware that may harm your Mac, first confirm the source and integrity of the file. Only then go to System Settings → Privacy & Security, scroll to Security and choose Open Anyway for that file. Return to Prism and retry setup if needed.\n\nIf macOS says the file is damaged, contains malware or will harm your Mac, stop. Do not override that warning." :
-        "設定時會下載 Wine、DXMT 和 Steam。macOS 可能另外檢查 Wine。\n\n如果只顯示「無法驗證開發者」或Apple 無法驗證是否含有可能損害 Mac 的惡意軟體，請先確認檔案來源可信且未遭修改。再到「系統設定」→「隱私權與安全性」，向下捲到「安全性」，核對檔名後按「強制打開」。若設定中斷，請回到 Prism 重試。\n\n若顯示「會損害你的電腦」、偵測到惡意軟體或檔案已損毀，請停止開啟。"
+        alert.informativeText=en ? "For a verified official download blocked as an unidentified developer, go to System Settings → Privacy & Security → Open Anyway." : "若官方下載的檔案因無法驗證開發者而被阻擋，請到「系統設定」→「隱私權與安全性」→「強制開啟」。"
         alert.addButton(withTitle:start ? (en ? "Continue Setup":"繼續設定") : (en ? "Done":"完成"))
         if start {alert.addButton(withTitle:en ? "Cancel":"取消").keyEquivalent="\u{1b}"}
         return alert.runModal() == .alertFirstButtonReturn
@@ -1414,7 +1413,7 @@ struct Library: View {
                 sendSteam(host,[])
                 if error.isEmpty {status="請在 Steam 登入，安裝完成的遊戲會自動加入。"}
             } catch is CancellationError {status="已取消"}
-            catch {needsSetup56=true;status=error.localizedDescription;fallback=true}
+            catch {needsSetup56=true;status=error.localizedDescription;fallback = !status.contains("Rosetta")}
         }
     }
     func welcome(_ host:Game)->some View {
@@ -1426,7 +1425,7 @@ struct Library: View {
                 ProgressView()
                 if !installingSteam {Button(ui("取消")){setupTask?.cancel()}}
             } else {
-                Button(ui("設定並開啟 Steam")){prepare(host)}.controlSize(.large).buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                Button(needsSetup56 ? (language=="en" ? "Retry Setup":"重試設定") : ui("設定並開啟 Steam")){prepare(host)}.controlSize(.large).buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 Button(language=="en" ? "Help opening Prism or Wine" : "Prism 或 Wine 無法開啟？"){_ = setupGuide62(start:false)}.buttonStyle(.link)
                 DisclosureGroup(ui("其他安裝方式"),isExpanded:$fallback){
                     HStack {
@@ -1454,7 +1453,13 @@ struct Library: View {
         let dir=host.client.appendingPathComponent("steamapps")
         for f in ((try? fm.contentsOfDirectory(atPath:dir.path)) ?? []).sorted() where f.hasPrefix("appmanifest_") && f.hasSuffix(".acf") {
             let id=String(f.dropFirst(12).dropLast(4))
-            guard !hiddenIDs.split(separator:",").contains(Substring(id)),StoreLink.parse(id)?.0==id,!["1943950","228980"].contains(id),let title=GameMetadata.title(host.client,id) else{continue}
+            guard !hiddenIDs.split(separator:",").contains(Substring(id)),StoreLink.parse(id)?.0==id,id != "228980",let title=GameMetadata.title(host.client,id) else{continue}
+            if id=="1943950" {
+                if !games.contains(where:{$0.path==nil && ($0.steamID==nil || $0.steamID==id)}) {
+                    games.append(Game(name:title));changed=true
+                }
+                continue
+            }
             if let i=games.firstIndex(where:{$0.steamID==id}) {
                 if games[i].name != title {games[i].name=title;changed=true}
             } else {games.append(Game(name:title,steamID:id));changed=true}
@@ -1463,6 +1468,7 @@ struct Library: View {
         if changed {save()}
         let ids=Set(games.compactMap{$0.steamID}).union(["1943950"])
         let next=Dictionary(uniqueKeysWithValues:ids.map{($0,StoreLink.snapshot(host,$0))})
+        if selection==nil && !games.isEmpty {selection=games.first?.id}
         if next != installStates {installStates=next;revision+=1}
         else if changed {revision+=1}
     }
@@ -1553,6 +1559,18 @@ struct Library: View {
             Group {
                 if searching {searchPane} else if let game = games.first(where:{$0.id == selection}) {
                     if let host=hostGame {detail(game,host)}
+                } else if let host=hostGame, games.isEmpty {
+                    if needsSetup56 || setupTask != nil || !MetalRuntime.ready || !fm.fileExists(atPath:host.client.appendingPathComponent("steam.exe").path) {
+                        welcome(host)
+                    } else {
+                        VStack(spacing:16) {
+                            Image(systemName:"gamecontroller").font(.largeTitle)
+                            Text(language=="en" ? "No games yet":"尚未加入遊戲").font(.title.bold())
+                            Button {entry="";adding=true} label:{Label(ui("加入遊戲"),systemImage:"plus")}.buttonStyle(.borderedProminent)
+                            Button(language=="en" ? "Open Steam":"開啟 Steam"){sendSteam(host,[])}.disabled(pending || playing || repairing)
+                            Text(ui(status)).foregroundStyle(.secondary)
+                        }
+                    }
                 } else {Text(ui("請在側邊欄選擇遊戲"))}
             }.navigationTitle(prismTitle)
             .toolbar{
@@ -1645,11 +1663,11 @@ struct Library: View {
                 let matches=((try? fm.contentsOfDirectory(atPath:base.path)) ?? []).filter{$0.hasPrefix("Prism-D3DMetal-")}.compactMap{UUID(uuidString:String($0.dropFirst("Prism-D3DMetal-".count)))}.filter{Game(id:$0,name:"Escape the Backrooms").playable}
                 if matches.count==1 {games[i].id=matches[0]}
             }
-            if hostGame==nil {games.insert(Game(name:"Escape the Backrooms"),at:0)};save(); if let host=hostGame {scan(host)}
+            save(); if let host=hostGame {scan(host)}
             if !didCheckLaunch {
                 didCheckLaunch=true
                 columns = .all
-                selection=games.first(where:{$0.steamID==lastSteamSelection})?.id ?? hostGame?.id ?? games.first?.id
+                selection=games.first(where:{$0.steamID==lastSteamSelection})?.id ?? games.first?.id
             }
         }.task {
             if !Profile.legacy && Bootstrap.valid(Bootstrap.runtime) && setupTask==nil {

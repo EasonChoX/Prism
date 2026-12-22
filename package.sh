@@ -27,4 +27,4 @@ unzip -tq "$tmp/$archive-source.zip"
 cp "$tmp/$archive-Finder.zip" "$tmp/$archive-source.zip" "$dir/"
 
 python3 export.py
-unzip -tq Prism-2.4-GitHub.zip
+unzip -tq Prism-2.5-GitHub.zip
