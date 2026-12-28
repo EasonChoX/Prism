@@ -808,9 +808,9 @@ print("PASS 72 Steam external paths, escaping, duplicate drives, removal and inv
 print("PASS 71 action states, per-user process filters, stale events and window grouping")
 print("PASS")
 SWIFT
-swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-macosx14.0 -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" -import-objc-header "$PWD/Engine74.h" "$tmp/test.swift" -o "$tmp/test"
+swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" -import-objc-header "$PWD/Engine74.h" "$tmp/test.swift" -o "$tmp/test"
 "$tmp/test" "$tmp"
 if sed -n '/^[ ]*\.onAppear{/,/}.alert/p' Prism.swift | grep -Eq 'start\(|sendSteam\(|run\(|metal\('; then exit 1; fi
 if grep -Eq -- '"-cef-disable-gpu"' Prism.swift Profiles.swift; then exit 1; fi
-swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-macosx14.0 -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" Setup56.swift Bootstrap.swift Profiles.swift SetupTests56.swift -o "$tmp/setup-test"
+swiftc -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" Setup56.swift Bootstrap.swift Profiles.swift SetupTests56.swift -o "$tmp/setup-test"
 "$tmp/setup-test"

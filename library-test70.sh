@@ -176,5 +176,5 @@ assert 'runAudit70()' in s and 'let base = URL(fileURLWithPath:ProcessInfo.proce
 import sys
 Path(sys.argv[1]).write_text(s)
 PYTEST
-swiftc -import-objc-header "$PWD/Engine74.h" -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-macosx14.0 -parse-as-library -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" "$tmp/LibraryTest.swift" Setup56.swift Language.swift Profiles.swift Bootstrap.swift Compatibility.swift PCE.swift CompatibilityLab.swift PEGraphics.swift Environment.swift Next.swift Core70.swift Lifecycle71.swift Controls71.swift Login71.swift Library72.swift Panels70.swift Studio.swift -o "$tmp/check"
+swiftc -import-objc-header "$PWD/Engine74.h" -sdk "$(xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)" -target "$(uname -m)-apple-macosx14.0" -parse-as-library -module-cache-path "${TMPDIR:-/tmp}/lumenmodules" "$tmp/LibraryTest.swift" Setup56.swift Language.swift Profiles.swift Bootstrap.swift Compatibility.swift PCE.swift CompatibilityLab.swift PEGraphics.swift Environment.swift Next.swift Core70.swift Lifecycle71.swift Controls71.swift Login71.swift Library72.swift Panels70.swift Studio.swift -o "$tmp/check"
 PRISM_FIXTURE="$tmp/bottles" PRISM_CLEAN_TEST=1 "$tmp/check"
