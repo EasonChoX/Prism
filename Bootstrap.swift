@@ -16,20 +16,35 @@ enum Bootstrap {
         ("https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.18/wine-devel-11.18-macos-x64.tar.xz","aa0ea4c82e636ae7bca2076387cb0a5affa26509ad13f119ecd0d62bd7ba6f82"),
         ("https://github.com/3Shain/dxmt/releases/download/v0.81/dxmt-v0.81.tar.gz","476e59eccd974c3dc74510ea8a9d8d923684414ff1a67c3c76d919cc05eccbe3")]
     static let steamURL=URL(string:"https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe")!
-    static func download(_ url:URL,to dest:URL,progress:@Sendable (String)->Void) async throws {
+    // A single download owns a partial file. Only complete, verified archives
+    // may enter the runtime. Ignore symlinks, directories and shared inodes.
+    @discardableResult
+    static func movePartial74(_ source:URL,to destination:URL)->Bool {
+        let fs=FileManager.default
+        guard let info=try? fs.attributesOfItem(atPath:source.path),
+              info[.type] as? FileAttributeType == .typeRegular,
+              (info[.referenceCount] as? NSNumber)?.intValue==1,
+              let bytes=(info[.size] as? NSNumber)?.intValue,bytes>0,bytes<=512*1024*1024 else{return false}
+        do {try fs.moveItem(at:source,to:destination);return true} catch {return false}
+    }
+    static func download(_ url:URL,to dest:URL,checkpoint:URL?=nil,progress:@Sendable (String)->Void) async throws {
         let fs=FileManager.default
         let total=url==steamURL ? 0 : url.lastPathComponent.hasPrefix("wine-") ? 190974384 : 35092578
         let name=url.lastPathComponent
         let tmp=dest.deletingLastPathComponent().appendingPathComponent(UUID().uuidString+".part")
-        defer {try? fs.removeItem(at:tmp)}
+        if let checkpoint,url != steamURL {movePartial74(checkpoint,to:tmp)}
+        defer {
+            if let checkpoint,url != steamURL {movePartial74(tmp,to:checkpoint)}
+            try? fs.removeItem(at:tmp)
+        }
         for attempt in 1...4 {
             try Task.checkCancellation()
-            if attempt==4 || url==steamURL {try? fs.removeItem(at:tmp)}
+            if url==steamURL {try? fs.removeItem(at:tmp)}
             let resume=fs.fileExists(atPath:tmp.path) ? ["--continue-at","-"]:[]
             let p=Process()
             p.executableURL=URL(fileURLWithPath:"/usr/bin/curl")
             p.arguments=["-q","--fail","--silent","--location","--proto","=https","--proto-redir","=https","--connect-timeout","20","--max-time","1800","--speed-time","35","--speed-limit","128","-o",tmp.path]+resume+(attempt%2==0 ? ["--http1.1"]:[])+[url.absoluteString]
-            progress("連線中 · "+name+" · \(attempt)/4")
+            progress((resume.isEmpty ? "連線中 · ":"接續下載 · ")+name+" · \(attempt)/4")
             try p.run()
             do {
                 while p.isRunning {
@@ -40,6 +55,8 @@ enum Bootstrap {
             } catch {if p.isRunning {p.terminate()};p.waitUntilExit();throw error}
             try Task.checkCancellation()
             if p.terminationStatus==0 {try fs.moveItem(at:tmp,to:dest);return}
+            // Servers without range support return CURLE_RANGE_ERROR or HTTP 416.
+            if !resume.isEmpty && [22,33].contains(p.terminationStatus) {try? fs.removeItem(at:tmp)}
             if attempt==4 {throw SetupProblem("下載失敗 · "+name+" · curl \(p.terminationStatus)。請檢查網路或使用手動下載。")}
             try await Task.sleep(nanoseconds:UInt64(1 << (attempt-1))*1_000_000_000)
         }
@@ -145,8 +162,16 @@ enum Bootstrap {
                     catch {try Task.checkCancellation();try? fs.removeItem(at:copy)}
                 }
                 if !fs.fileExists(atPath:copy.path) {
-                    try await download(url,to:copy,progress:progress)
-                    try verify(copy,hash)
+                    try await download(url,to:copy,checkpoint:pinned.appendingPathExtension("part"),progress:progress)
+                    do {try verify(copy,hash)}
+                    catch {
+                        try Task.checkCancellation()
+                        // Only retry a freshly staged download, never alter a user import.
+                        try fs.removeItem(at:copy)
+                        progress("SHA-256 · Retry · "+url.lastPathComponent)
+                        try await download(url,to:copy,progress:progress)
+                        try verify(copy,hash)
+                    }
                     let tmp=cache.appendingPathComponent(UUID().uuidString)
                     defer {try? fs.removeItem(at:tmp)}
                     if (try? fs.copyItem(at:copy,to:tmp)) != nil {_ = rename(tmp.path,pinned.path)}

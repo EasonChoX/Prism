@@ -43,7 +43,7 @@ enum StopTargets {
             guard name.lowercased().hasSuffix(".exe"), !["steam.exe","steamwebhelper.exe","services.exe","explorer.exe","taskkill.exe"].contains(name.lowercased()) else{return []}
             return [name]
         }
-        switch activeID.isEmpty ? (selectedID ?? "1943950") : activeID {
+        switch activeID.isEmpty ? (selectedID ?? "") : activeID {
         case "1943950": return ["Backrooms-Win64-Shipping.exe","Backrooms.exe"]
         case "1067310": return ["Drop-Win64-Shipping.exe"]
         default:return []

@@ -1,0 +1,51 @@
+{
+  "name": "prism-b71-local",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "vars": {
+    "LOCAL_ONLY": "1"
+  },
+  "observability": {
+    "enabled": false
+  },
+  "dev": {
+    "ip": "127.0.0.1",
+    "local_protocol": "http"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "prism-local",
+      "database_id": "00000000-0000-4000-8000-000000000071",
+      "remote": false
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "prism-b71-local-only",
+      "remote": false
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "71001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "LOGIN_LIMIT",
+      "namespace_id": "71002",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ]
+}

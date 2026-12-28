@@ -12,6 +12,13 @@ unset WINEDLLPATH WINEPATH DYLD_LIBRARY_PATH DYLD_INSERT_LIBRARIES CX_APPLEGPTK_
 if [ "$mode" = gl ]; then export WINE_D3D_CONFIG=renderer=gl; else unset WINE_D3D_CONFIG; fi
 arches="i686 x86_64"
 apis="cpu 9 11"
+if [[ $mode == default && $# -ge 3 && $3 == retry64 ]]; then
+    arches=x86_64
+    apis="cpu 11"
+    export WINEDLLPATH="$(dirname "$wine")/../lib/wine"
+    export WINEDLLOVERRIDES="d3d8,d3d9,d3d10core,d3d11,dxgi,wined3d=b;winemetal,mscoree,mshtml,gameoverlayrenderer64,gameoverlayrenderer=d"
+    unset VK_ICD_FILENAMES VK_DRIVER_FILES VK_LAYER_PATH VK_INSTANCE_LAYERS DXVK_CONFIG_FILE DXVK_CONFIG DXVK_HUD DXVK_LOG_PATH
+fi
 if [[ $mode == vk32 || $mode == gl32 ]]; then
     arches=i686
     case "${3:-}" in 9|11) apis="cpu $3";; "") ;; *) exit 2;; esac
@@ -30,6 +37,9 @@ export WINEPREFIX="$prefix"
 pid=""
 watchdog=""
 cleanup() {
+    # A fast probe can finish while the watchdog is still inheriting traps.
+    # Only the parent shell owns the disposable prefix.
+    if [ "$BASH_SUBSHELL" -ne 0 ]; then return 0; fi
     if [ -n "$watchdog" ]; then kill "$watchdog" 2>/dev/null || true; fi
     if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi
     "$WINESERVER" -k >/dev/null 2>&1 || true
@@ -44,6 +54,7 @@ for arch in $arches; do
     "$wine" "$PWD/$program-$arch.exe" "$api" >"$prefix/probe.txt" 2>&1 &
     pid=$!
     (
+        trap - EXIT
         timer=""
         trap 'if [ -n "$timer" ]; then kill "$timer" 2>/dev/null || true; fi; exit 0' TERM INT
         sleep 45 >/dev/null 2>&1 & timer=$!

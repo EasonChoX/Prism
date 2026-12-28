@@ -33,7 +33,12 @@ int QueryFullProcessImageNameW(H h,U f,unsigned short *s,U *n){
  for(U i=0;i<*n;i++)s[i]=path[i];return 1;
 }
 U WaitForSingleObject(H h,U ms){return tick==6?0:258;}
+static int duplicate=1;
+H CreateMutexA(H a,int owned,const char *s){assert(!owned&&strstr(s,"PrismPointer71"));return (H)4;}
+U GetLastError(void){return duplicate?183:0;}
 int main(void){
+ assert(start()==0 && tick==0 && clips==0);
+ duplicate=0;
  for(mode=0;mode<4;mode++){
   tick=clips=releases=warps=0;start();
   assert(clips==2&&releases==2&&warps==(mode==3));

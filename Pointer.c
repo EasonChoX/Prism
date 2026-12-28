@@ -19,6 +19,8 @@ API int GetClipCursor(Rect*);
 API int ClipCursor(const Rect*);
 API int IsIconic(H);
 API void Sleep(U);
+API H CreateMutexA(H,int,const char*);
+API U GetLastError(void);
 API H OpenProcess(U,int,U);
 API int CloseHandle(H);
 API int QueryFullProcessImageNameW(H,U,unsigned short*,U*);
@@ -45,6 +47,10 @@ static H game(H w) {
 }
 static int same(Rect a,Rect b){return a.l==b.l && a.r==b.r && a.t==b.t && a.b==b.b;}
 int start(void){
+    // One foreground cursor owner per Wine session, including during a retry.
+    H session=CreateMutexA(0,0,"Local\\PrismPointer71");
+    if(!session)return 1;
+    if(GetLastError()==183){CloseHandle(session);return 0;}
     H window=0,process=0,last=0;
     int owned=0,paused=0,down=0,escDown=0,previousFocus=0; U pid=0;
     Rect lock={0},current;
@@ -93,5 +99,6 @@ int start(void){
     }
     if(owned && GetClipCursor(&current) && same(current,lock))ClipCursor(0);
     if(process)CloseHandle(process);
+    CloseHandle(session);
     return 0;
 }

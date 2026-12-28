@@ -1,6 +1,16 @@
 import Foundation
 enum Language55 {
     static let english:[String:String]=[
+        "正在驗證元件…":"Verifying components…",
+        "正在安裝跨程序圖形修正…":"Installing graphics components…",
+        "正在檢查環境…":"Checking your Mac…",
+        "正在檢查 Wine…":"Checking Wine…",
+        "正在檢查 Steam…":"Checking Steam…",
+        "正在下載 Steam…":"Downloading Steam…",
+        "正在安裝 Steam…":"Installing Steam…",
+        "等待 Steam 資料":"Waiting for Steam",
+        "尚未偵測到 Rosetta。若沒有安裝視窗，可在終端機繼續。":"Rosetta is still unavailable. If no prompt appeared, continue in Terminal.",
+        "正在要求 macOS 開啟 Rosetta 安裝視窗…":"Requesting the macOS Rosetta installer…",
         "搜尋遊戲庫或 App ID":"Search library or App ID",
         "搜尋結果":"Search results",
         "清除搜尋":"Clear search",
@@ -19,6 +29,7 @@ enum Language55 {
         "檢查並修復執行環境":"Check and repair runtime",
         "清除失敗紀錄供下次重測":"Clear failed modes for the next launch",
         "需要修復執行環境。":"Runtime repair required.",
+        "macOS 未開啟 Rosetta 提示，請按下方按鈕安裝。":"macOS could not open the Rosetta prompt. Use the install button below.",
         "正在檢查 Rosetta…":"Checking Rosetta…",
         "請在 macOS 提示中安裝 Rosetta，完成後會自動繼續。":"Install Rosetta in the macOS prompt. Setup will resume automatically.",
         "Rosetta 尚未就緒。請完成系統安裝後重試。":"Rosetta is unavailable. Complete the system installation and retry.",
@@ -589,6 +600,7 @@ enum Language55 {
         "無法建立獨立測試紀錄":"Cannot create test log",
         "替代環境未安裝":"Alternate environment missing",
         "測試腳本":"Test script",
+        "部分測試受系統權限限制，無法確認圖形支援。":"Some tests were blocked by system permissions. Graphics support is unconfirmed.",
         "未記錄本版啟動":"No launches recorded",
         "分離":"Separate",
         "交換鏈錯誤":"Swap chain error",

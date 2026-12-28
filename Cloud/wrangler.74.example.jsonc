@@ -1,0 +1,21 @@
+{
+  "name": "prism-b74",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled":false},
+  "vars": {
+    "LOGIN_MODE":"invite",
+    "LOGIN_DAILY_LIMIT":"100",
+    "LOGIN_FROM":"login@example.invalid",
+    "REPORT_FROM":"reports@example.invalid",
+    "PILOT_D1":"1"
+  },
+  "d1_databases":[{"binding":"DB","database_name":"prism-b74","database_id":"REPLACE_WITH_D1_ID"}],
+  "send_email":[{"name":"LOGIN_MAIL"},{"name":"REPORT_MAIL"}],
+  "ratelimits":[
+    {"name":"LIMIT","namespace_id":"74001","simple":{"limit":10,"period":60}},
+    {"name":"LOGIN_LIMIT","namespace_id":"74002","simple":{"limit":20,"period":60}}
+  ]
+}
