@@ -5,6 +5,11 @@ import Foundation
         try await Setup56.ensure(attempts:4,pause:{},check:{polls+=1;return polls==4},request:{prompts+=1})
         precondition(polls==4 && prompts==1)
         print("PASS delayed Rosetta, single request")
+        var alt67=0
+        try await Setup56.requestInstaller(open:{false},alternate:{alt67+=1})
+        try await Setup56.requestInstaller(open:{true},alternate:{alt67+=1})
+        precondition(alt67==1)
+        print("PASS 67 Rosetta alternate prompt")
         var requests=0
         var checks=0
         try await Setup56.ensure(check:{true},request:{requests+=1})

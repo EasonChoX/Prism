@@ -1,9 +1,10 @@
 """Build a single, freestanding x64 Wine helper on macOS using Apple Clang.
 Only .text, literal data and REL32 references are supported."""
 import sys,struct as s,subprocess,tempfile,pathlib
+control=len(sys.argv)==3 and sys.argv[2]=='control71'
 with tempfile.TemporaryDirectory() as d:
     obj=pathlib.Path(d)/'pointer.obj'
-    subprocess.run(['clang','--target=x86_64-pc-windows-msvc','-ffreestanding','-fno-stack-protector','-fno-unwind-tables','-Os','-c','Pointer.c','-o',obj],check=True)
+    subprocess.run(['clang','--target=x86_64-pc-windows-msvc','-ffreestanding','-fno-stack-protector','-fno-unwind-tables','-Os','-c','Control71.c' if control else 'Pointer.c','-o',obj],check=True)
     b=obj.read_bytes()
 machine,n,_,sym,count=s.unpack_from('<HHIII',b)
 assert machine==0x8664
@@ -27,7 +28,11 @@ for i in range(n):
         assert k==0
         sections[i+1]=add(b[pos:pos+size],16)
 imports={}
-for i,(dll,apis) in enumerate([(b'kernel32.dll',b'Sleep OpenProcess CloseHandle QueryFullProcessImageNameW WaitForSingleObject'),(b'user32.dll',b'GetAsyncKeyState SetCursorPos GetForegroundWindow GetWindowThreadProcessId GetClientRect ClientToScreen GetCursorInfo GetClipCursor ClipCursor IsIconic')]):
+apis_by_dll=[(b'kernel32.dll',b'Sleep CreateMutexA GetLastError OpenProcess CloseHandle QueryFullProcessImageNameW WaitForSingleObject'),(b'user32.dll',b'GetAsyncKeyState SetCursorPos GetForegroundWindow GetWindowThreadProcessId GetClientRect ClientToScreen GetCursorInfo GetClipCursor ClipCursor IsIconic')]
+if control:
+    apis_by_dll=[(b'kernel32.dll',b'CreateToolhelp32Snapshot Process32FirstW Process32NextW GetEnvironmentVariableW CreateFileW GetFileInformationByHandle OpenProcess CloseHandle QueryFullProcessImageNameW GetProcessTimes WaitForSingleObject TerminateProcess GetStdHandle WriteFile ExitProcess'),
+                 (b'user32.dll',b'EnumWindows IsWindowVisible GetWindowThreadProcessId PostMessageW')]
+for i,(dll,apis) in enumerate(apis_by_dll):
     names=apis.split()
     entries=b''.join(s.pack('<Q',add(bytes(2)+a+b'\0')) for a in names)+bytes(8)
     orig=add(entries,8);iat=add(entries,8)

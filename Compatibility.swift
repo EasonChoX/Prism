@@ -25,12 +25,17 @@ struct CompatibilityRecord: Codable {
         if !list.contains(backend){list.append(backend)}
         rejected56=list
         failed=backend
-        if verified==backend {verified=nil}
+        if verified==backend {verified=nil;confirmedAt74=nil}
     }
     var result:String = "尚未測試"
     var last:GraphicsBackend? = nil
     var crashSignature:String? = nil
     var crashCount:Int? = nil
+    var allowProbe74:Bool?
+    var recommendation74:Recommendation70?
+    var lastDecision74:String?
+    var confirmedAt74:Date?
+    var wineProbe74:Date?
     var routeRevision:Int? = nil
     var knownFault:String? = nil
     // Old automatic failure history refers to a different routing policy.
@@ -44,10 +49,10 @@ struct CompatibilityRecord: Codable {
     mutating func migrateRouting(id:String, key:String?=nil) {
         guard routeRevision != 54 || (key != nil && key != context) else{return}
         if let verified {previousVerified=verified;previousContext=context}
-        verified=nil;last=nil;result="環境變更 · 待重新確認"
+        confirmedAt74=nil;wineProbe74=nil;lastDecision74=nil;verified=nil;last=nil;result="環境變更 · 待重新確認"
         routeRevision=54;context=key;rejected56=nil;failed=nil;knownFault=nil
         crashCount=nil;crashSignature=nil;observed=nil;session=nil;issue=nil
-        if choice == .auto && verified == nil {last=nil;result="Build 54 · 待重新測試"}
+        if choice == .auto && verified == nil {last=nil;result="環境變更 · 待重新測試"}
     }
     func selected(id:String,available:Bool,preferPlain:Bool=false,unity:Bool=false,arch:String="未知")->GraphicsBackend {
         guard available,arch.hasPrefix("x86") || arch.hasPrefix("x64") else{return .dxmt}
@@ -63,24 +68,100 @@ struct CompatibilityRecord: Codable {
               !apis.contains("Direct3D 12"),knownFault?.hasPrefix("D3D11") == true else{return nil}
         return .wined3d
     }
+    mutating func confirm74(_ mode:GraphicsBackend,now:Date=Date()) {
+        guard mode != .auto,last==mode,context?.count==64 else{return}
+        verified=mode;confirmedAt74=now
+        rejected56?.removeAll{$0==mode}
+        if failed==mode {failed=nil}
+        knownFault=nil;issue=nil;crashCount=nil;crashSignature=nil
+        result="使用者確認可遊玩"
+    }
     mutating func noteCrash(_ signature:String) {
         if crashSignature==signature {crashCount=(crashCount ?? 0)+1}
         else {crashSignature=signature;crashCount=1}
     }
 }
+// Only follow Steam library roots registered by this bottle. Resolve Wine
+// drive letters, disallow UNC paths, and keep alternate disks read-only here.
+final class SteamRoots72: @unchecked Sendable {
+    static let shared=SteamRoots72()
+    private let lock=NSLock()
+    private var cache=[String:(TimeInterval,[URL])]()
+    static func locations(_ text:String,drive:(String)->URL?,volumes:URL=URL(fileURLWithPath:"/Volumes"))->[URL] {
+        var seen=Set<String>(),result=[URL]()
+        let mounts=volumes.resolvingSymlinksInPath().standardizedFileURL.path+"/"
+        for l in text.split(whereSeparator:{$0.isNewline}) where result.count<16 {
+            guard l.utf8.count<4096,l.lowercased().contains("\"path\""),
+                  let value=GameMetadata.field(String(l),"path"),!value.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains) else{continue}
+            let path=value.replacingOccurrences(of:"\\",with:"/")
+            let chars=Array(path.utf8)
+            guard chars.count>=3,chars[1]==58,chars[2]==47,(65...90).contains(chars[0]) || (97...122).contains(chars[0]),
+                  let base=drive(String(path.prefix(1)).lowercased()+":") else{continue}
+            let parts=path.dropFirst(3).split(separator:"/")
+            guard !parts.contains(where:{$0==".." || $0=="." || $0.contains(":")}) else{continue}
+            let candidate=parts.reduce(base.resolvingSymlinksInPath().standardizedFileURL){$0.appendingPathComponent(String($1))}
+            let root=candidate.resolvingSymlinksInPath().standardizedFileURL
+            let apps=root.appendingPathComponent("steamapps")
+            guard root.path.hasPrefix(mounts),root.path==candidate.path,
+                  apps.resolvingSymlinksInPath().path==apps.path,
+                  (try? apps.resourceValues(forKeys:[.isDirectoryKey]))?.isDirectory==true,
+                  seen.insert(root.path).inserted else{continue}
+            result.append(root)
+        }
+        return result
+    }
+    func roots(_ client:URL,refresh:Bool=false)->[URL] {
+        let now=ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        let previous=cache[client.path]
+        lock.unlock()
+        if !refresh,let row=previous,now-row.0<2 {return row.1}
+        let f=FileManager.default
+        var list=[client]
+        let file=client.appendingPathComponent("steamapps/libraryfolders.vdf")
+        let prefix=client.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        if let attr=try? f.attributesOfItem(atPath:file.path),attr[.type] as? FileAttributeType == .typeRegular,
+           let n=attr[.size] as? UInt64,n<=2_000_000,let s=try? String(contentsOf:file,encoding:.utf8) {
+            let drives=prefix.appendingPathComponent("dosdevices")
+            list+=Self.locations(s,drive:{letter in
+                let link=drives.appendingPathComponent(letter)
+                guard (try? f.destinationOfSymbolicLink(atPath:link.path)) != nil else{return nil}
+                return link.resolvingSymlinksInPath()
+            }).filter{$0.path != client.path}
+        }
+        lock.lock()
+        if cache.count>16 {cache.removeAll()}
+        cache[client.path]=(now,list)
+        lock.unlock()
+        return list
+    }
+    static func record(_ roots:[URL],id:String)->(URL,String)? {
+        guard let app=UInt32(id),app>0,String(app)==id else{return nil}
+        for (index,root) in roots.enumerated(){
+            let file=root.appendingPathComponent("steamapps/appmanifest_"+id+".acf")
+            guard let raw=ManifestCache54.shared.read(file,id:id) else{continue}
+            if index>0 && (GameMetadata.field(raw,"appid") != id || !root.path.hasPrefix("/Volumes/") || file.resolvingSymlinksInPath().path != file.path){continue}
+            return (root,raw)
+        }
+        return nil
+    }
+}
 enum GameMetadata {
-    static let titles=["2719940":"The Bonerooms","11020":"TrackMania Nations Forever","1536610":"OpenTTD","1289310":"Helltaker","1714040":"Super Auto Pets","1943950":"Escape the Backrooms","1067310":"Gravitas","1985690":"The Looker","1210250":"Island Saver","791470":"DYO","582500":"We Were Here","2325290":"Sky: Children of the Light","2707930":"Palia","211500":"RaceRoom Racing Experience"]
+    static let titles=["2663530":"POOLS","672730":"Find You","291550":"Brawlhalla","2719940":"The Bonerooms","11020":"TrackMania Nations Forever","1536610":"OpenTTD","1289310":"Helltaker","1714040":"Super Auto Pets","1943950":"Escape the Backrooms","1067310":"Gravitas","1985690":"The Looker","1210250":"Island Saver","791470":"DYO","582500":"We Were Here","2325290":"Sky: Children of the Light","2707930":"Palia","211500":"RaceRoom Racing Experience"]
     static func field(_ text:String,_ key:String)->String? {
         let pattern = "(?im)^\\s*\"" + NSRegularExpression.escapedPattern(for:key) + "\"\\s*\"((?:\\\\.|[^\"\\\\])*)\""
         guard let re=try? NSRegularExpression(pattern:pattern),let m=re.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),let r=Range(m.range(at:1),in:text) else{return nil}
         let s=String(text[r]).replacingOccurrences(of:"\\\"",with:"\"").replacingOccurrences(of:"\\\\",with:"\\").trimmingCharacters(in:.whitespacesAndNewlines)
         return s.isEmpty ? nil:s
     }
-    static func manifest(_ client:URL,_ id:String)->String? {ManifestCache54.shared.read(client.appendingPathComponent("steamapps/appmanifest_"+id+".acf"),id:id)}
+    static func record72(_ client:URL,_ id:String)->(URL,String)? {SteamRoots72.record(SteamRoots72.shared.roots(client),id:id)}
+    static func manifest(_ client:URL,_ id:String)->String? {record72(client,id)?.1}
     static func title(_ client:URL,_ id:String)->String? {manifest(client,id).flatMap{field($0,"name")} ?? titles[id]}
     static func install(_ client:URL,_ id:String)->URL? {
-        guard let s=manifest(client,id),(field(s,"appid") ?? id)==id,let folder=field(s,"installdir"),!folder.contains("/"),!folder.contains("\\"),folder != ".",folder != ".." else{return nil}
-        let root=client.appendingPathComponent("steamapps/common").resolvingSymlinksInPath()
+        guard let (source,s)=record72(client,id),(field(s,"appid") ?? id)==id,let folder=field(s,"installdir"),!folder.contains("/"),!folder.contains("\\"),folder != ".",folder != ".." else{return nil}
+        let raw=source.appendingPathComponent("steamapps/common")
+        let root=raw.resolvingSymlinksInPath()
+        if source.path != client.path && root.path != raw.path {return nil}
         let dir=root.appendingPathComponent(folder).resolvingSymlinksInPath()
         guard dir.path.hasPrefix(root.path+"/"),FileManager.default.fileExists(atPath:dir.path) else{return nil}
         return dir
@@ -100,10 +181,22 @@ enum GameMetadata {
         let entries=(try? f.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.isRegularFileKey,.isDirectoryKey],options:[.skipsHiddenFiles])) ?? []
         let names=entries.map{$0.lastPathComponent.lowercased()}
         var result=GameInspection()
+        // Steam owns the protected launch. Observe only the installed top-level executable.
+        if id=="291550" {
+            result.steamOnly=true
+            let matches=entries.filter{$0.lastPathComponent.lowercased()=="brawlhalla.exe"}
+            if matches.count==1,let exe=matches.first,
+               let attr=try? exe.resourceValues(forKeys:[.isSymbolicLinkKey,.isRegularFileKey]),
+               attr.isSymbolicLink==false,attr.isRegularFile==true,
+               exe.resolvingSymlinksInPath().path.hasPrefix(folder.path+"/"),architecture(exe) != "未知" {
+                result.exe=exe;result.arch=architecture(exe)
+            }
+            return result
+        }
         if names.contains("unityplayer.dll") || entries.contains(where:{$0.lastPathComponent.lowercased().hasSuffix("_data") && f.fileExists(atPath:$0.appendingPathComponent("globalgamemanagers").path)}) {result.engine="Unity"}
         else if names.contains("engine") || names.contains(where:{$0.hasSuffix(".uproject")}) || id=="1943950" || id=="1067310" {result.engine="Unreal Engine"}
         else if names.contains("data.win") {result.engine="GameMaker"}
-        let known=["791470":"dyo.exe","1210250":"moneybox.exe","1943950":"backrooms.exe","1067310":"drop-win64-shipping.exe","11020":"tmforever.exe","1536610":"openttd.exe","1289310":"helltaker.exe"]
+        let known=["672730":"find_you.exe","791470":"dyo.exe","1210250":"moneybox.exe","1943950":"backrooms.exe","1067310":"drop-win64-shipping.exe","11020":"tmforever.exe","1536610":"openttd.exe","1289310":"helltaker.exe"]
         var candidates=[URL](),remaining=4096
         func visit(_ dir:URL,_ depth:Int) {
             guard let files=try? f.contentsOfDirectory(at:dir,includingPropertiesForKeys:[.isSymbolicLinkKey,.isDirectoryKey,.isRegularFileKey],options:.skipsHiddenFiles) else{return}
@@ -124,8 +217,18 @@ enum GameMetadata {
         let exe=targets.count==1 ? targets.first:nil
         if id=="11020",named("tmforeverlauncher.exe").count==1 {result.launcher=named("tmforeverlauncher.exe").first}
         let pair=id=="11020" && (candidates.count==2 || (candidates.count==3 && named("testapp.exe").count==1)) && result.launcher != nil && exe?.deletingLastPathComponent().standardizedFileURL.path==folder.standardizedFileURL.path
-        result.steamOnly=(candidates.count>1 || id=="11020") && !pair
+        let requiresLauncher=names.contains {name in
+            ["easyanticheat","battleye","start_protected_game","easyanticheat_eos","anticheat","ealauncher","ubisoftconnect"].contains(where:name.hasPrefix)
+        }
+        result.steamOnly=requiresLauncher || ((candidates.count>1 || id=="11020") && !pair)
         if shipping.count==1 {result.engine="Unreal Engine"}
+        if id=="672730" {
+            // Preserve Steam arguments, even when the secondary dump tool is absent.
+            result.steamOnly=true
+            if names.contains("find_you.runtimeconfig.json") && f.fileExists(atPath:folder.appendingPathComponent("libraries/MonoGame.Framework.dll").path) {
+                result.engine="MonoGame (.NET)"
+            }
+        }
         if let exe,exe.resolvingSymlinksInPath().path.hasPrefix(folder.path+"/"),architecture(exe) != "未知" {result.exe=exe;result.arch=architecture(exe)
             var imports=PEGraphics.imports(exe)
             if result.engine=="Unity",let dll=entries.first(where:{$0.lastPathComponent.lowercased()=="unityplayer.dll"}),dll.resolvingSymlinksInPath().path.hasPrefix(folder.path+"/") {imports.formUnion(PEGraphics.imports(dll))}
@@ -222,16 +325,16 @@ enum GameMonitor {
     static func expired(seconds:Double,seen:Bool,window:Bool,cancelled:Bool)->Bool {
         cancelled || (!window && seconds >= (seen ? 300:120))
     }
-    static func processIDs(_ exeName:String)->[Int32]? {
-        let p=Process();p.executableURL=URL(fileURLWithPath:"/bin/ps");p.arguments=["-ax","-o","pid=,uid=,comm="]
+    static func processList71()->String? {
+        let p=Process();p.executableURL=URL(fileURLWithPath:"/bin/ps");p.arguments=["-ax","-o","pid=,ppid=,uid=,comm="]
         let pipe=Pipe();p.standardOutput=pipe;p.standardError=FileHandle.nullDevice
         do {try p.run()} catch{return nil}
         let d=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();guard p.terminationStatus==0 else{return nil}
-        return String(decoding:d,as:UTF8.self).split(whereSeparator:{$0.isNewline}).compactMap{line in
-            let parts=line.split(maxSplits:2,whereSeparator:{$0.isWhitespace});guard parts.count==3,UInt32(parts[1])==getuid() else{return nil}
-            let name=parts[2].replacingOccurrences(of:"\\",with:"/").split(separator:"/").last?.lowercased()
-            return name==exeName.lowercased() ? Int32(parts[0]):nil
-        }
+        return String(decoding:d,as:UTF8.self)
+    }
+    static func processIDs(_ exeName:String)->[Int32]? {
+        guard let rows=processList71() else{return nil}
+        return Session67.family(rows,root:exeName,user:getuid())
     }
     static func hasWindow(_ pids:[Int32])->Bool? {
         guard let windows=CGWindowListCopyWindowInfo([.optionAll,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] else{return nil}
@@ -249,11 +352,11 @@ enum GameMonitor {
     }
     static func history(_ id:String)->String {
         guard UInt32(id) != nil else{return ""}
-        return recent(Bootstrap.home.appendingPathComponent("Diagnostics/"+id+".txt"),0).split(separator:"\n").suffix(20).joined(separator:"\n")
+        return recent(Space70.dataRoot.appendingPathComponent("Diagnostics/"+id+".txt"),0).split(separator:"\n").suffix(20).joined(separator:"\n")
     }
     static func write(id:String,inspection:GameInspection,backend:GraphicsBackend,result:String) {
         guard UInt32(id) != nil else{return}
-        let f=FileManager.default,dir=Bootstrap.home.appendingPathComponent("Diagnostics")
+        let f=FileManager.default,dir=Space70.dataRoot.appendingPathComponent("Diagnostics")
         try? f.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         let text="\(ISO8601DateFormatter().string(from:Date())) · \(id) · \(inspection.session) · \(inspection.engine) · \(inspection.arch) · \(inspection.apiDescription) · \(backend.title) · \(result)\n"
         let url=dir.appendingPathComponent(id+".txt")
@@ -279,7 +382,7 @@ enum Session54 {
         var chip=[CChar](repeating:0,count:max(1,size))
         guard sysctlbyname("machdep.cpu.brand_string",&chip,&size,nil,0)==0 else{return nil}
         let pinned=Bootstrap.patchHashes.merging(Bootstrap.reference53){a,_ in a}.values.sorted()+AlternativeRuntime.hashes.values.sorted()
-        let fields=["54",id,build,info.arch,option,String(file.path.dropFirst(root.path.count)),Data(hash.finalize()).base64EncodedString(),String(cString:chip),ProcessInfo.processInfo.operatingSystemVersionString,Bootstrap.stamp]+pinned
+        let fields=["74",id,build,info.arch,info.engine,info.apis.sorted().joined(separator:","),option,String(file.path.dropFirst(root.path.count)),Data(hash.finalize()).base64EncodedString(),String(cString:chip),ProcessInfo.processInfo.operatingSystemVersionString,Bootstrap.stamp]+pinned
         return digest(Data(fields.joined(separator:"\u{0}").utf8))
     }
     static func download(_ text:String,id:String)->String {
@@ -345,15 +448,20 @@ struct SteamEvents54 {
 }
 
 extension Session54 {
+    static let protectedIDs:Set<String>=["1289310","1714040","1985690","1943950","1067310","2663530","3064370","2707930","2719940","791470","11020","1210250"]
     static func canRetry(_ report:String,id:String)->Bool {
-        let protectedIDs:Set<String>=["1289310","1714040","1985690","1943950","1067310","2663530","3064370","2707930","2719940","791470","11020","1210250"]
-        guard !protectedIDs.contains(id),!report.contains("權限受限") else{return false}
+        guard !protectedIDs.contains(id),!report.contains("權限受限"),!report.localizedCaseInsensitiveContains("operation not permitted") else{return false}
         func group(_ api:String)->[String] {
-            let sections=report.components(separatedBy:"=== default x86_64 "+api+" ===")
+            let sections=report.replacingOccurrences(of:"\r\n",with:"\n").components(separatedBy:"=== default x86_64 "+api+" ===")
             guard sections.count==2 else{return []}
             return sections[1].components(separatedBy:"===")[0].components(separatedBy:"\n")
         }
         let cpu=group("cpu"),gpu=group("11")
+        for rows in [cpu,gpu] {
+            guard rows.filter({$0.hasPrefix("exit=")}).count==1,
+                  rows.filter({$0.hasPrefix("arch=")}).count==1,
+                  !rows.contains(where:{$0.contains("timeout") || $0.contains("未處理例外") || $0.contains("HRESULT=0x8")}) else{return false}
+        }
         return cpu.contains("arch=64") && cpu.contains("exit=0") && gpu.contains("arch=64") && gpu.contains("exit=0") &&
             gpu.contains("stage=resize11 HRESULT=0x00000000") &&
             gpu.filter{$0=="stage=present11 HRESULT=0x00000000"}.count==3 &&
@@ -376,26 +484,6 @@ enum Route55 {
             record.choice == .auto && record.verified==nil && record.knownFault?.contains("WoW64") != true
     }
     static func select(_ raw:String,api:String,failed:GraphicsBackend?,excluding:[GraphicsBackend]=[])->GraphicsBackend? {
-        guard ["9","11"].contains(api) else{return nil}
-        for (name,backend,renderer) in [("vk32",GraphicsBackend.vk32,"vulkan"),("gl32",GraphicsBackend.noVulkan,"opengl")] where backend != failed && !excluding.contains(backend) {
-            func lines(_ kind:String)->[String] {
-                let chunks=raw.components(separatedBy:"=== "+name+" i686 "+kind+" ===")
-                guard chunks.count==2 else{return []}
-                let block=chunks[1].components(separatedBy:"===")[0].lowercased()
-                guard !["timeout","unhandled page fault","operation not permitted"].contains(where:block.contains) else{return []}
-                let rows=block.components(separatedBy:"\n")
-                guard rows.contains("arch=32"),rows.filter({$0.hasPrefix("exit=")})==["exit=0"] else{return []}
-                return rows
-            }
-            let gpu=lines(api)
-            let resize=api=="9" ? "reset9":"resize11"
-            let colors=api=="9" ? ["0080ff"]:["ffff8000","ffff7f00"]
-            guard !lines("cpu").isEmpty,gpu.contains(where:{$0.contains("using the "+renderer+" renderer")}),
-                  gpu.contains("stage="+resize+" hresult=0x00000000"),
-                  gpu.filter({$0=="stage=present"+api+" hresult=0x00000000"}).count==3,
-                  (0...2).allSatisfy({frame in colors.contains{gpu.contains("pixel="+$0+" frame="+String(frame))}}) else{continue}
-            return backend
-        }
-        return nil
+        PCE.select(raw,api:api,failed:failed,excluding:excluding)
     }
 }

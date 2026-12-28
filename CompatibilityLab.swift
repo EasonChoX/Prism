@@ -108,7 +108,7 @@ enum CompatibilityLab {
             for name in ["wow64.dll","wow64win.dll","wow64cpu.dll"] where !GameMetadata.architecture(native.appendingPathComponent(name)).hasPrefix("x64") {throw SetupProblem("WoW64 元件缺少或架構錯誤 · "+name)}
         }
     }
-    static func latestLog(id:String,root:URL=Bootstrap.home)->URL? {
+    static func latestLog(id:String,root:URL=Space70.dataRoot)->URL? {
         guard UInt32(id) != nil else{return nil}
         let dir=root.appendingPathComponent("PrivateGameLogs/"+id)
         return ((try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:[.creationDateKey],options:[.skipsHiddenFiles])) ?? [])
@@ -132,6 +132,7 @@ enum CompatibilityLab {
         if l.contains("unhandled page fault on read access to 00002dc1") || l.contains("unhandled page fault on read access to 0x00002dc1") {
             return "WoW64 · 0x2DC1 · 存取錯誤，根因待確認"
         }
+        if l.contains("d3d9") && (l.contains("failed to create device") || l.contains("createdevice failed") || l.contains("d3derr_notavailable")) {return "D3D9 裝置初始化失敗"}
         if l.contains("d3d11") && l.contains("80004005") && (l.contains("failed to create") || l.contains("failed to initialize device")) {return "D3D11 · 0x80004005 · 裝置初始化失敗"}
         if l.contains("failed to create a device") || l.contains("failed to initialize device") || l.contains("d3d11: failed to create device and context") || l.contains("initializeenginegraphics failed") || l.contains("failed to initialize graphics") {
             return l.contains("d3d11") ? "D3D11 裝置初始化失敗":"圖形裝置初始化失敗，API 未確認"
@@ -168,7 +169,7 @@ enum CompatibilityLab {
         if let known=knownFailure(text) {result.append(known)}
         return result
     }
-    static func privateLog(id:String,root:URL=Bootstrap.home)->URL? {
+    static func privateLog(id:String,root:URL=Space70.dataRoot)->URL? {
         guard UInt32(id) != nil else{return nil}
         let f=FileManager.default
         let dir=root.appendingPathComponent("PrivateGameLogs/"+id,isDirectory:true)

@@ -31,13 +31,27 @@ enum Setup56 {
         }
         throw SetupProblem("Rosetta 尚未就緒。請完成系統安裝後重試。")
     }
+    static func requestInstaller(open:() async throws ->Bool,alternate:() ->Void) async throws {
+        let opened=try await open()
+        try Task.checkCancellation()
+        if !opened {alternate()}
+    }
     @MainActor static func rosetta(_ progress:(String)->Void) async throws {
         progress("正在檢查 Rosetta…")
-        try await ensure(attempts:90,check:translated,request:{
-            progress("請在 macOS 提示中安裝 Rosetta，完成後會自動繼續。")
+        var waits=0
+        try await ensure(attempts:90,pause:{
+            try await Task.sleep(nanoseconds:2_000_000_000)
+            waits+=1
+            if waits==6 {progress("尚未偵測到 Rosetta。若沒有安裝視窗，可在終端機繼續。")}
+        },check:translated,request:{
+            progress("正在要求 macOS 開啟 Rosetta 安裝視窗…")
             let app=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/IntelCheck.app")
             guard FileManager.default.isExecutableFile(atPath:app.appendingPathComponent("Contents/MacOS/IntelCheck").path) else {throw SetupProblem("IntelCheck.app missing")}
-            _ = try await invoke("/usr/bin/open",["-n",app.path],15)
+            try await requestInstaller(open:{
+                try await invoke("/usr/bin/open",["-n",app.path],15)
+            },alternate:{
+                progress("macOS 未開啟 Rosetta 提示，請按下方按鈕安裝。")
+            })
             try Task.checkCancellation()
         })
     }

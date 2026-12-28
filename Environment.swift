@@ -82,16 +82,18 @@ enum ArchitectureProbe {
             else if !arch.isEmpty && line.range(of:pattern,options:.regularExpression) != nil {rows.append(line)}
             else if !arch.isEmpty && line.range(of:"^exit=[0-9]{1,3}$",options:.regularExpression) != nil {rows.append(line)}
             else if !arch.isEmpty && line.contains("wineserver: bind: Operation not permitted") {rows.append("未測 · Wine 服務權限受限")}
+            else if !arch.isEmpty && line=="timeout" {rows.append("timeout")}
             else if !arch.isEmpty && line.contains("Unhandled page fault") {if rows.last != "Wine 未處理例外"{rows.append("Wine 未處理例外")}}
         }
         return (rows.isEmpty ? "未取得探測結果":rows.joined(separator:"\n"))+"\n圖形測試包含像素讀回與尺寸變更，exit=5 代表色值不符，不代表遊戲可正常遊玩。"
     }
-    static func run(target:String?=nil) throws -> String {
+    static func run(target:String?=nil,retry64:Bool=false) throws -> String {
         guard !Profile.legacy else{throw SetupProblem("請使用新版 Wine 環境執行此測試")}
         guard let resource=Bundle.main.resourceURL?.appendingPathComponent("DiagnosticsLab") else{throw SetupProblem("找不到測試元件")}
         let available=target==nil && AlternativeRuntime.ready()
+        if retry64 && !available {throw SetupProblem("備用環境尚未就緒")}
         let hashes=[
-            "run-probes.sh":"38f232cd20428dedd7be3a92dd32428de7c79e5c428a2fc07f2a32e9bb0b22cf",
+            "run-probes.sh":"598f35d47e8d31979cc4be84fd03945db63eec1838ccf6219457817e54ddf3a4",
             "cpu-i686.exe":"2b50f0ca73f934ecf1d8affcd4815814b3441fcedef27529dd515719f24e03e7",
             "cpu-x86_64.exe":"55b5befdc390ac09496a0cf3c7944ab66d74ef2e44bb6a61f617b3f529ce6fa7",
             "d3d11-i686.exe":"a9ebbe800bd2acccc8c4a87252515ee59a302445e22c7a12f79dd92a67eece9e",
@@ -104,10 +106,11 @@ enum ArchitectureProbe {
         let handle=try FileHandle(forWritingTo:log);defer{try? handle.close()}
         try Bootstrap.checkCore(Bootstrap.runtime)
         var results=[String]()
-        for mode in (target==nil ? ["primary","default","gl"]:["vk32","gl32"]) {
+        let modes=retry64 ? ["default"]:(target==nil ? ["primary","default","gl"]:["vk32","gl32"])
+        for mode in modes {
         if target==nil && mode != "primary" && !available {results.append(mode+" 未測 · 替代環境未安裝");continue}
         let p=Process();p.executableURL=URL(fileURLWithPath:"/bin/bash")
-        p.arguments=[resource.appendingPathComponent("run-probes.sh").path,(target != nil || mode=="primary") ? MetalRuntime.wine : AlternativeRuntime.wine,mode,target ?? ""]
+        p.arguments=[resource.appendingPathComponent("run-probes.sh").path,(target != nil || mode=="primary") ? MetalRuntime.wine : AlternativeRuntime.wine,mode,retry64 ? "retry64":(target ?? "")]
         p.standardOutput=handle;p.standardError=handle
         try Task.checkCancellation()
         try p.run()
@@ -117,10 +120,13 @@ enum ArchitectureProbe {
         }
         p.waitUntilExit()
         guard p.terminationStatus==0 else {throw SetupProblem("Probe "+mode+" exit "+String(p.terminationStatus))}
-        results.append(mode+" 測試腳本 exit="+String(p.terminationStatus))
+        // Subprocess results come from the probe transcript. The shell can succeed after a failed probe.
         }
         let output=String(decoding:try Data(contentsOf:log),as:UTF8.self)
         if target != nil {return output}
-        return results.joined(separator:" · ")+"\n"+summarize(output)
+        if output.contains("wineserver: bind: Operation not permitted") {
+            results.insert("部分測試受系統權限限制，無法確認圖形支援。",at:0)
+        }
+        return (results+[summarize(output)]).joined(separator:"\n")
     }
 }
