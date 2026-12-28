@@ -9,7 +9,7 @@ let localFixture=false
 const env={ADMIN_TOKEN:crypto.randomUUID(),LIMIT:{limit:()=>({success:true})},DB:{prepare(sql){
  const st=sqlite.prepare(sql)
  let values=[]
- return {bind(...v){values=v;return this},all:()=>({results:st.all(...values)}),first:()=>st.get(...values),run:()=>({meta:st.run(...values)})}
+ return {bind(...v){values=v.map(x=>x instanceof ArrayBuffer ? new Uint8Array(x) : x);return this},all:()=>({results:st.all(...values)}),first:()=>st.get(...values),run:()=>({meta:st.run(...values)})}
 }}}
 let n=0
 async function call(path,code=200,method='GET',data,admin=false){
