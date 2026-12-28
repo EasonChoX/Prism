@@ -90,9 +90,16 @@ struct Import70:Identifiable {
         let parts=s.split(separator:"/",omittingEmptySubsequences:false)
         guard !parts.contains(where:{$0==".." || $0=="." || $0.isEmpty}),!s.contains(":"),
             s.lowercased().hasSuffix(".exe") else{return nil}
-        let u=root.appendingPathComponent(s)
-        guard u.resolvingSymlinksInPath().path==u.path,FileManager.default.isReadableFile(atPath:u.path),
-              (try? u.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile)==true,
+        // Inspect every component below the selected root. macOS may spell
+        // the same temporary root as /var or /private/var.
+        var u=root
+        for (i,part) in parts.enumerated() {
+            u=u.appendingPathComponent(String(part))
+            let expected:FileAttributeType = i == parts.count-1 ? .typeRegular : .typeDirectory
+            guard let attrs=try? FileManager.default.attributesOfItem(atPath:u.path),
+                  attrs[.type] as? FileAttributeType == expected else{return nil}
+        }
+        guard FileManager.default.isReadableFile(atPath:u.path),
               GameMetadata.architecture(u).hasPrefix("x") else{return nil}
         return u
     }
@@ -105,7 +112,7 @@ struct Import70:Identifiable {
         for child in entries.sorted(by:{$0.path<$1.path}) {
             try Task.checkCancellation()
             guard let v=try? child.resourceValues(forKeys:keys),v.isDirectory==true,v.isSymbolicLink==false,v.isPackage != true,
-                child.resolvingSymlinksInPath().path==child.path else {continue}
+                (try? FileManager.default.attributesOfItem(atPath:child.path)[.type] as? FileAttributeType) == .typeDirectory else {continue}
             if count>=128 {break}
             count+=1
             for game in (try? scan(child,manifestsOnly:true)) ?? [] {games[game.id]=game}
@@ -127,10 +134,10 @@ struct Import70:Identifiable {
             if !entry.lastPathComponent.lowercased().hasPrefix("unins") {add(entry.lastPathComponent,nil,"Windows")}
         }
         let epic=root.appendingPathComponent(".egstore")
-        let items=epic.resolvingSymlinksInPath().path==epic.path ? ((try? f.contentsOfDirectory(at:epic,includingPropertiesForKeys:nil)) ?? []):[]
+        let items=(try? f.attributesOfItem(atPath:epic.path)[.type] as? FileAttributeType) == .typeDirectory ? ((try? f.contentsOfDirectory(at:epic,includingPropertiesForKeys:nil)) ?? []):[]
         for file in entries+items where ["info","item","mancpn"].contains(file.pathExtension.lowercased()) {
-            guard file.resolvingSymlinksInPath().path==file.path,
-                  (try? file.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile)==true,
+            guard let attrs=try? f.attributesOfItem(atPath:file.path),
+                  attrs[.type] as? FileAttributeType == .typeRegular,
                   let n=try? file.resourceValues(forKeys:[.fileSizeKey]).fileSize,n<1_000_000,
                   let d=try? Data(contentsOf:file),let j=try? JSONSerialization.jsonObject(with:d) as? [String:Any] else{continue}
             if file.lastPathComponent.hasPrefix("goggame-"),let tasks=j["playTasks"] as? [[String:Any]]{
