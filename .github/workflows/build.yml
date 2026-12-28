@@ -1,23 +1,10 @@
 name: macOS
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      runner:
-        description: macOS runner for independent validation
-        type: choice
-        default: macos-26
-        options:
-          - macos-26
-          - macos-26-intel
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
-    env:
-      PRISM_TEST_TARGET: ${{ inputs.runner == 'macos-26-intel' && 'x86_64-apple-macosx14.0' || 'arm64-apple-macosx14.0' }}
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -25,19 +12,18 @@ jobs:
           persist-credentials: false
       - name: Record compiler and SDK
         run: |
-          uname -m
           swiftc --version
           xcodebuild -version
           xcrun --sdk macosx --show-sdk-path
       - run: python3 verify56.py
+      - run: node --experimental-sqlite Cloud/test.mjs
       - run: bash check-source.sh
       - run: PRISM_CLEAN_TEST=1 bash test.sh
+      - run: bash library-test70.sh
   package:
     needs: test
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: ${{ inputs.runner || 'macos-26' }}
-    env:
-      PRISM_TEST_TARGET: ${{ inputs.runner == 'macos-26-intel' && 'x86_64-apple-macosx14.0' || 'arm64-apple-macosx14.0' }}
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/release/prism-3.0' || github.ref == 'refs/heads/main'))
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -45,7 +31,6 @@ jobs:
           persist-credentials: false
       - name: Build and verify Prism
         run: |
-          uname -m
           brew install bison ninja
           python3 -m venv "$RUNNER_TEMP/meson"
           "$RUNNER_TEMP/meson/bin/pip" install meson==1.10.0
@@ -54,14 +39,56 @@ jobs:
           kits=(.build/run.*/kit)
           test "${#kits[@]}" -eq 1
           bash "${kits[0]}/offline-test.sh" "$PWD/.build/cache"
+          bash make-dmg.sh dist
           cd dist
-          shasum -a 256 -c Prism-2.5-Finder.sha256
-          shasum -a 256 -c Prism-2.5-Inputs.sha256
-          unzip -tq Prism-2.5-Inputs.zip
+          shasum -a 256 -c Prism-3.0-B74-Finder.sha256
+          shasum -a 256 -c Prism-3.0-B74-Inputs.sha256
+          unzip -tq Prism-3.0-B74-Inputs.zip
       - uses: actions/upload-artifact@v4
-        if: github.event.repository.private
         with:
-          name: Prism-2.5-Build64
-          path: dist/
+          name: Prism-3.0-Build74
+          path: |
+            dist/Prism-3.0-B74.dmg
+            dist/Prism-3.0-B74-Finder.zip
+            dist/Prism-3.0-B74-GitHub.zip
+            dist/Prism-3.0-B74-Inputs.zip
+            dist/Prism-3.0-B74-SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    needs: package
+    if: >-
+      github.repository == 'EasonChoX/Prism' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.head_commit.message == 'Release Prism 3.0 (Build 74)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Prism-3.0-Build74
+          path: dist
+      - name: Publish verified app and matching sources for v3.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          base=Prism-3.0-B74
+          files=("$base.dmg" "$base-Finder.zip" "$base-GitHub.zip" "$base-Inputs.zip")
+          sha256sum "${files[@]}" | cmp - "$base-SHA256SUMS.txt"
+          unzip -p "$base-Inputs.zip" sources/launcher-and-patches.zip | cmp - "$base-GitHub.zip"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name' > "$RUNNER_TEMP/tags"
+          if grep -Fxq v3.0 "$RUNNER_TEMP/tags"; then echo 'Existing tag, stopping.'; exit 1; fi
+          gh release create v3.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Prism 3.0 (Build 74)" --notes-file ../RELEASE-NOTES.md \
+            "${files[@]}" "$base-SHA256SUMS.txt"
