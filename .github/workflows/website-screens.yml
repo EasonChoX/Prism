@@ -1,0 +1,96 @@
+name: Prism website screenshots
+on:
+  push:
+    branches: [website/prism-3.0-screens]
+    paths: ['.github/workflows/website-screens.yml']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Render Prism 3.0 with sample library data
+        shell: bash
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          cp *.swift Engine74.h "$work/"
+          cd "$work"
+          mkdir "$GITHUB_WORKSPACE/screens"
+
+          # Only the temporary native preview has sample data. No changes to the
+          # product's desktop layout, artwork loading, buttons or localization.
+          sed -i '' 's/Library().defaultAppStorage/Library().websitePreview.defaultAppStorage/;s/static var ready:Bool { Profile.legacy ? fm.isExecutableFile(atPath:wine).*: BackroomsRuntime.ready }/static var ready:Bool { true }/' Prism.swift
+          cat >> Prism.swift <<'SWIFT'
+
+          extension Library {
+              var websitePreview: some View {
+                  workspace72.preferredColorScheme(.dark).task { @MainActor in
+                      let titles = [
+                          ("Escape the Backrooms","1943950"), ("POOLS","2663530"),
+                          ("TrackMania Nations Forever","11020"), ("Island Saver","1210250"),
+                          ("DYO","791470"), ("Gravitas","1067310"), ("Helltaker","1289310")
+                      ]
+                      let sample = titles.map { Game(name:$0.0,steamID:$0.1) }
+                      let output = URL(fileURLWithPath:ProcessInfo.processInfo.environment["GITHUB_WORKSPACE"]!).appendingPathComponent("screens")
+                      let host = sample[0]
+                      try? fm.createDirectory(at:host.client,withIntermediateDirectories:true)
+                      try? Data().write(to:host.client.appendingPathComponent("steam.exe"))
+                      let installed = SteamInstallState(manifest:#""StateFlags" "4""#)
+                      installStates = Dictionary(uniqueKeysWithValues: sample.map { ($0.key69,installed) })
+                      games = sample
+                      fetch = true
+                      selection = host.id
+                      NSApp.appearance = NSAppearance(named:.darkAqua)
+                      NSApp.activate(ignoringOtherApps:true)
+                      try? await Task.sleep(nanoseconds:1_500_000_000)
+                      guard let w = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 }) else {
+                          print("No Prism window")
+                          exit(2)
+                      }
+                      w.setContentSize(NSSize(width:980,height:520))
+                      w.center()
+                      w.makeKeyAndOrderFront(nil)
+                      for n in [0,1,2] {
+                          selection = sample[n].id
+                          for lang in ["zh-Hant","en"] {
+                              language = lang
+                              w.makeFirstResponder(nil)
+                              try? await Task.sleep(nanoseconds:lang=="en" ? 900_000_000 : 5_000_000_000)
+                              let base = output.appendingPathComponent(lang+"-"+String(n))
+                              let process = Process()
+                              process.executableURL=URL(fileURLWithPath:"/usr/sbin/screencapture")
+                              process.arguments=["-x","-o","-l",String(w.windowNumber),base.path+".png"]
+                              if (try? process.run()) != nil { process.waitUntilExit() }
+                              if let view=w.contentView?.superview {
+                                  view.layoutSubtreeIfNeeded()
+                                  let rect=view.bounds
+                                  if let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(rect.width*2),pixelsHigh:Int(rect.height*2),bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0) {
+                                      rep.size=rect.size
+                                      view.cacheDisplay(in:rect,to:rep)
+                                      try? rep.representation(using:.png,properties:[:])?.write(to:base.appendingPathExtension("retina.png"))
+                                  }
+                              }
+                          }
+                      }
+                      exit(0)
+                  }
+              }
+          }
+          SWIFT
+          swiftc -import-objc-header Engine74.h -target x86_64-apple-macosx14.0 -parse-as-library \
+            Setup56.swift Language.swift Prism.swift Profiles.swift Bootstrap.swift Compatibility.swift \
+            PCE.swift CompatibilityLab.swift PEGraphics.swift Environment.swift Next.swift Core70.swift \
+            Lifecycle71.swift Controls71.swift Login71.swift Library72.swift Panels70.swift Studio.swift -o Preview
+          ./Preview
+          ls -lh "$GITHUB_WORKSPACE/screens"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prism-3.0-website
+          path: screens/*.png
+          retention-days: 3
+          if-no-files-found: error
